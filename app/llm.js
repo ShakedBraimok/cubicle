@@ -1,0 +1,99 @@
+// Talking to the user's chosen LLM straight from the browser, with the user's own key.
+// No server: each request goes from this page directly to the provider.
+(function () {
+  const OA = (window.OA = window.OA || {});
+
+  async function readError(res) {
+    let msg = res.status + ' ' + res.statusText;
+    try { const j = await res.json(); msg = j.error?.message || j.message || msg; } catch (e) { /* not JSON */ }
+    return new Error(msg);
+  }
+
+  OA.PROVIDERS = {
+    anthropic: {
+      label: 'Claude',
+      model: 'claude-opus-5-5',
+      keyHint: 'sk-ant-…',
+      async call(key, model, system, messages) {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          },
+          body: JSON.stringify({ model, max_tokens: 16000, output_config: { effort: 'low' }, system, messages }),
+        });
+        if (!res.ok) throw await readError(res);
+        const j = await res.json();
+        if (j.stop_reason === 'refusal') throw new Error('המודל סירב לבקשה הזאת.');
+        return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+      },
+    },
+    gemini: {
+      label: 'Gemini',
+      model: 'gemini-2.5-flash',
+      keyHint: 'AIza…',
+      async call(key, model, system, messages) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        });
+        if (!res.ok) throw await readError(res);
+        const j = await res.json();
+        return j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      },
+    },
+    openrouter: {
+      label: 'ChatGPT דרך OpenRouter',
+      model: 'openai/gpt-5',
+      keyHint: 'sk-or-…',
+      async call(key, model, system, messages) {
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+          body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages] }),
+        });
+        if (!res.ok) throw await readError(res);
+        const j = await res.json();
+        return j.choices?.[0]?.message?.content || '';
+      },
+    },
+  };
+
+  // What the model is told. It answers with JSON: a short reply plus actions the app applies.
+  OA.systemPrompt = function (state) {
+    const office = {
+      rooms: state.rooms.map((r) => ({ id: r.id, name: r.name, color: r.color, theme: r.theme })),
+      bots: state.bots.map((b) => ({ id: b.id, name: b.name, room: b.room, status: b.status, link: b.link, note: b.note, look: b.look })),
+    };
+    return `You edit Cubicle, a game-like office where each AI conversation is a character in a project room.
+Reply ONLY with JSON: {"reply": "<short answer in the user's language>", "actions": [ ... ]}.
+Actions (use only these):
+- {"type":"add_bot","name","room","status","link","note","look"}
+- {"type":"update_bot","id","changes":{name?,room?,status?,link?,note?,look?}}
+- {"type":"remove_bot","id"}
+- {"type":"add_room","name","color","theme"}
+- {"type":"update_room","id","changes":{name?,color?,theme?}}
+- {"type":"remove_room","id"}
+status is one of: wait (waiting for the user), work (in progress), sched (scheduled), done.
+theme is one of: factory, class, studio, lounge.
+look = {"shape": blob|box|tall|round, "color": "#hex", "eyes": dot|happy|wide|visor, "acc": none|headphones|cap|glasses|bow|antenna|crown, "accColor": "#hex"}; any field may be left out.
+room in add_bot is a room id or a room name. Pick a short, clear name from the link or the user's words when none is given.
+If the request is unclear, ask in "reply" and send no actions.
+Current office: ${JSON.stringify(office)}`;
+  };
+
+  OA.parseReply = function (text) {
+    const m = String(text).match(/\{[\s\S]*\}/);
+    if (!m) return { reply: text, actions: [] };
+    try { const j = JSON.parse(m[0]); return { reply: j.reply || '', actions: Array.isArray(j.actions) ? j.actions : [] }; }
+    catch (e) { return { reply: text, actions: [] }; }
+  };
+})();

@@ -1,0 +1,62 @@
+# Cubicle: project context
+
+This file records how the project started and what has been decided. It is a summary of the founding conversation (13 December 2026), so that anyone, human or agent, can pick up the work.
+
+## The idea
+
+An open-source, game-like "office" that shows all your AI conversations and agents as characters in rooms, one room per project. Each character links to the conversation it stands for (ChatGPT, Claude, Gemini, Claude Code, or any other link), and shows its status: waiting for you, working, scheduled, or done.
+
+It started from seeing Grok's "Grok Bot Office" (grokhouse.dev), an isometric office of bots. We built our own design first, as a private Claude artifact for the founder's own projects, and decided ours looks better and should become an open-source project.
+
+## What makes it different
+
+Every open-source "agent office" we found watches CLI coding agents only, through hooks or local session files:
+
+| Project | Agents | Notes |
+|---|---|---|
+| pixel-agents-hq/pixel-agents | Claude Code (others on roadmap) | ~10.7k stars, VS Code extension + `npx pixel-agents` |
+| KbWen/agent-virtual-office | Claude Code, Codex, Gemini CLI, Antigravity | hooks, HTTP status API, team-hosting guide |
+| W17ant/Claude-Office | Claude Code (+ experimental others) | local server, LAN/phone mode |
+| bas3line/agent-office | Claude Code, Codex, Cursor, opencode... | reads local transcripts, can run agents in sandboxes |
+| bilkamal/agentorium | any workflow via SDK events | for apps built on LLM APIs |
+
+None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, which is where most people work. Cubicle fills that gap by working with **links**, so it supports every LLM from day one with no integration at all.
+
+## Decisions
+
+1. **No server at all.** Static HTML, CSS and JS. Open the file, or host it for free (for example on GitHub Pages). This is simpler than Cabinet (hilash/cabinet), which runs a local Next.js server and a daemon wrapped in Electron because it runs agents and writes files. Cubicle does neither.
+2. **Data stays in the browser** (localStorage), with export and import of a JSON file.
+3. **UI only, with links to the relevant conversations.** Status is set by hand or through the chat.
+4. **Edit the office by chat.** A chat panel where the user picks their LLM (Claude, Gemini, ChatGPT...) and writes things like "add this link to Content Creation, it's waiting for me, give it an orange cap". The model answers with a fixed set of actions (add bot, update bot, add room...) that the app applies.
+5. **Design your own characters.** Body shape, colour, eyes and an accessory, chosen in an editor or described to the LLM.
+6. **Bring your own key.** The user's API key is stored only in their own browser and goes straight to the provider.
+7. **Original look.** Do not copy the Grok Bot Office design.
+8. **Desktop later, optional.** A light wrapper (Tauri) can come after the web version, mainly to get around providers that block browser calls.
+
+## Calling LLMs from the browser (checked 13 Dec 2026)
+
+| Provider | Direct browser call | How |
+|---|---|---|
+| Anthropic (Claude) | Yes, tested: preflight returns `access-control-allow-origin: *` | header `anthropic-dangerous-direct-browser-access: true` |
+| Google (Gemini) | Yes, tested: preflight allows `content-type, x-goog-api-key` | `x-goog-api-key` header |
+| OpenAI (ChatGPT) | Not reliably: forum reports say browser calls fail CORS; could not test directly | use OpenRouter (supports browser calls) for GPT models, or the desktop wrapper later |
+
+## Lessons from Cabinet (hilash/cabinet)
+
+Built in public by Hila Shmuel: a Show HN post (reported 374 stars in two days, about 2.3k now), downloadable Mac and Windows apps with a self-updater, and a Discord where contributors talk before coding. Worth copying: launch on Show HN, a clear README with screenshots, a community channel, small first releases.
+
+## MVP scope
+
+1. The office: rooms per project, characters, statuses, links.
+2. Manual editor: add, edit and remove rooms and bots.
+3. Chat panel with a provider picker that edits the office through actions.
+4. Character editor.
+5. Later: optional live status from Claude Code hooks, or from agent-virtual-office's status API.
+
+## Name
+
+The working name was OfficeAI, dropped because it suggests Microsoft Office. open-space.ai was also dropped: OpenSpace (openspace.ai) is an existing company. The project is now **Cubicle**, published at github.com/ShakedBraimok/cucbile.
+
+## Open questions
+
+- Final default models per provider (the user can always change them in settings).
