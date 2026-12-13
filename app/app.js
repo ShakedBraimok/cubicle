@@ -7,60 +7,82 @@
   const COLORS = ['#3a7bd5', '#e39a24', '#e2574f', '#21998e', '#7a5af5', '#d9539a', '#5c8f2f', '#3b3f4e'];
   const ACC_COLORS = ['#f2a33a', '#e2574f', '#3a7bd5', '#fbfbf7', '#2b2833', '#f2c14e'];
 
-  const PROVIDERS_BY_HOST = [
+  // Bot types: which tool a conversation lives in, found from its link.
+  const TYPE_RULES = [
     [/chatgpt\.com|chat\.openai\.com/, 'ChatGPT'], [/claude\.ai\/code/, 'Claude Code'], [/claude\.ai/, 'Claude'],
     [/gemini\.google\.com|aistudio\.google\.com/, 'Gemini'], [/grok\.com|x\.com\/i\/grok/, 'Grok'],
-    [/perplexity\.ai/, 'Perplexity'], [/copilot\.microsoft\.com/, 'Copilot'], [/notebooklm\.google/, 'NotebookLM'],
+    [/perplexity\.ai/, 'Perplexity'], [/copilot\.microsoft\.com/, 'Copilot'],
   ];
-  const detect = (link) => { for (const [re, n] of PROVIDERS_BY_HOST) if (re.test(link || '')) return n; return link ? 'אחר' : ''; };
+  const typeOf = (link) => { for (const [re, n] of TYPE_RULES) if (re.test(link || '')) return n; return 'Other'; };
+  // Default look per type: a colour and an original emblem. No company logos ship with Cubicle;
+  // users can upload their own image per type in Settings.
+  const DEFAULT_TYPES = () => ({
+    ChatGPT: { color: '#10a37f', emblem: { type: 'hex', color: '#ffffff' } },
+    Claude: { color: '#d97757', emblem: { type: 'burst', color: '#ffffff' } },
+    'Claude Code': { color: '#b8573a', emblem: { type: 'burst', color: '#ffe9c7' } },
+    Gemini: { color: '#4f7cff', emblem: { type: 'spark', color: '#ffffff' } },
+    Grok: { color: '#3b3f4e', emblem: { type: 'slash', color: '#ffffff' } },
+    Perplexity: { color: '#20808d', emblem: { type: 'ring', color: '#ffffff' } },
+    Copilot: { color: '#6b5bd6', emblem: { type: 'dot', color: '#ffffff' } },
+    Other: { color: '#8a8395', emblem: { type: 'none', color: '#ffffff' } },
+  });
 
   const now = Date.now(), ago = (h) => new Date(now - h * 3.6e6).toISOString();
-  function sample() {
-    return {
-      v: 1, office: 'המשרד שלי',
-      rooms: [
-        { id: 'sf', name: 'Software Factory', color: '#3a7bd5', theme: 'factory' },
-        { id: 'dc', name: 'Digital-Courses', color: '#e39a24', theme: 'class' },
-        { id: 'cc', name: 'Content Creation', color: '#e2574f', theme: 'studio' },
-      ],
-      bots: [
-        { id: 'b1', room: 'sf', name: 'PRD לממשק הניהול', status: 'wait', link: 'https://claude.ai/chat/sample-prd', note: 'צריך לאשר את רשימת המסכים לפני שממשיכים.', updated: ago(3), look: { shape: 'box', eyes: 'dot', acc: 'glasses', accColor: '#2b2833' } },
-        { id: 'b2', room: 'sf', name: 'סקירת קוד: שירות תשלומים', status: 'work', link: 'https://claude.ai/code/sample-review', note: 'עובר על 14 קבצים ששונו.', updated: ago(0.2), look: { shape: 'blob', eyes: 'visor', acc: 'headphones', accColor: '#f2a33a' } },
-        { id: 'b3', room: 'sf', name: 'השוואת כלי CI', status: 'done', link: 'https://chatgpt.com/c/sample-ci', note: 'טבלת השוואה של ארבעה כלים.', updated: ago(30), look: { shape: 'round' } },
-        { id: 'b4', room: 'sf', name: 'מפת דרכים 2027', status: 'done', link: 'https://gemini.google.com/app/sample-roadmap', note: 'ארבעה רבעונים ושלושה שערי החלטה.', updated: ago(80), look: { shape: 'tall', acc: 'antenna', accColor: '#e2574f' } },
-        { id: 'b5', room: 'sf', name: 'תסריט דמו למוצר', status: 'wait', link: 'https://chatgpt.com/c/sample-demo', note: 'מחכה לבחירה בין שתי גרסאות פתיחה.', updated: ago(20), look: { shape: 'blob', eyes: 'wide' } },
-        { id: 'b6', room: 'dc', name: 'מבנה הקורס: 6 פרקים', status: 'done', link: 'https://claude.ai/chat/sample-course', note: 'שישה פרקים עם תרגול בסוף כל אחד.', updated: ago(50), look: { shape: 'blob', acc: 'crown', accColor: '#f2c14e' } },
-        { id: 'b7', room: 'dc', name: 'מצגת לשיעור 1', status: 'work', link: 'https://gemini.google.com/app/sample-deck', note: '12 שקפים מתוך 20.', updated: ago(0.5), look: { shape: 'box', eyes: 'happy' } },
-        { id: 'b8', room: 'dc', name: 'שאלות לתרגול', status: 'sched', link: 'https://chatgpt.com/c/sample-quiz', note: 'נשלח לסטודנטים כל יום ראשון ב-09:00.', updated: ago(12), look: { shape: 'round', acc: 'bow', accColor: '#e2574f' } },
-        { id: 'b9', room: 'cc', name: 'פוסטים ללינקדאין, שבוע 51', status: 'wait', link: 'https://claude.ai/chat/sample-posts', note: 'שלוש טיוטות, צריך לבחור אחת.', updated: ago(5), look: { shape: 'blob', acc: 'headphones', accColor: '#3a7bd5' } },
-        { id: 'b10', room: 'cc', name: 'כתוביות לסרטון', status: 'done', link: 'https://chatgpt.com/c/sample-subs', note: 'קובץ SRT מוכן.', updated: ago(40), look: { shape: 'tall' } },
-        { id: 'b11', room: 'cc', name: 'רעיונות לניוזלטר', status: 'done', link: 'https://gemini.google.com/app/sample-news', note: 'עשרה רעיונות, שלושה מסומנים.', updated: ago(70), look: { shape: 'box', acc: 'glasses', accColor: '#e2574f' } },
-        { id: 'b12', room: 'cc', name: 'תמונת כותרת לפוסט', status: 'work', link: 'https://chatgpt.com/c/sample-123', note: 'שתי גרסאות ראשונות מוכנות.', updated: ago(0.1), look: { shape: 'blob', eyes: 'happy', acc: 'cap', accColor: '#f2a33a' } },
-      ],
-      chat: [
-        { role: 'user', content: 'תוסיף בוט לחדר Content Creation: https://chatgpt.com/c/sample-123\nזו תמונת כותרת לפוסט, עדיין בעבודה. ותן לו כובע כתום 🙂' },
-        { role: 'assistant', content: 'הוספתי את "תמונת כותרת לפוסט" לחדר Content Creation, בסטטוס בעבודה, עם כובע כתום ועיניים שמחות.', actions: ['נוסף בוט: תמונת כותרת לפוסט'] },
-        { role: 'user', content: 'הסקירה של שירות התשלומים עברה לקלוד קוד, תשים לו אוזניות' },
-        { role: 'assistant', content: 'עדכנתי את "סקירת קוד: שירות תשלומים": קישור ל-Claude Code ואוזניות כתומות.', actions: ['עודכן: סקירת קוד: שירות תשלומים'] },
-      ],
-      settings: { provider: 'anthropic', models: {}, keys: {} },
-      sample: true,
-    };
+  const empty = () => ({ v: 1, office: 'My office', rooms: [], bots: [], types: DEFAULT_TYPES(), chat: [], settings: { provider: 'anthropic', models: {}, keys: {} } });
+  function demo() {
+    const s = empty();
+    s.demo = true;
+    s.rooms = [
+      { id: 'sf', name: 'Software Factory', color: '#3a7bd5', theme: 'factory' },
+      { id: 'dc', name: 'Digital-Courses', color: '#e39a24', theme: 'class' },
+      { id: 'cc', name: 'Content Creation', color: '#e2574f', theme: 'studio' },
+    ];
+    s.bots = [
+      { id: 'b1', room: 'sf', name: 'Admin console PRD', status: 'wait', link: 'https://claude.ai/chat/sample-prd', note: 'Approve the screen list before it goes on.', updated: ago(3), look: { shape: 'box', acc: 'glasses', accColor: '#2b2833' } },
+      { id: 'b2', room: 'sf', name: 'Code review: payments', status: 'work', link: 'https://claude.ai/code/sample-review', note: 'Going through 14 changed files.', updated: ago(0.2), look: { eyes: 'visor', acc: 'headphones', accColor: '#f2a33a' } },
+      { id: 'b3', room: 'sf', name: 'CI tools compared', status: 'done', link: 'https://chatgpt.com/c/sample-ci', note: 'A table of four tools.', updated: ago(30), look: { shape: 'round' } },
+      { id: 'b4', room: 'sf', name: '2027 roadmap', status: 'done', link: 'https://gemini.google.com/app/sample-roadmap', note: 'Four quarters, three decision gates.', updated: ago(80), look: { shape: 'tall', acc: 'antenna', accColor: '#e2574f' } },
+      { id: 'b5', room: 'sf', name: 'Product demo script', status: 'wait', link: 'https://chatgpt.com/c/sample-demo', note: 'Pick one of two openings.', updated: ago(20), look: { eyes: 'wide' } },
+      { id: 'b6', room: 'dc', name: 'Course outline', status: 'done', link: 'https://claude.ai/chat/sample-course', note: 'Six chapters, exercises at the end of each.', updated: ago(50), look: { acc: 'crown', accColor: '#f2c14e' } },
+      { id: 'b7', room: 'dc', name: 'Lesson 1 slides', status: 'work', link: 'https://gemini.google.com/app/sample-deck', note: '12 of 20 slides done.', updated: ago(0.5), look: { shape: 'box', eyes: 'happy' } },
+      { id: 'b8', room: 'dc', name: 'Practice questions', status: 'sched', link: 'https://chatgpt.com/c/sample-quiz', note: 'Sent to students every Sunday at 09:00.', updated: ago(12), look: { shape: 'round', acc: 'bow', accColor: '#e2574f' } },
+      { id: 'b9', room: 'cc', name: 'LinkedIn posts, week 51', status: 'wait', link: 'https://claude.ai/chat/sample-posts', note: 'Three drafts, choose one.', updated: ago(5), look: { acc: 'headphones', accColor: '#3a7bd5' } },
+      { id: 'b10', room: 'cc', name: 'Video subtitles', status: 'done', link: 'https://chatgpt.com/c/sample-subs', note: 'SRT file ready.', updated: ago(40), look: { shape: 'tall' } },
+      { id: 'b11', room: 'cc', name: 'Newsletter ideas', status: 'done', link: 'https://gemini.google.com/app/sample-news', note: 'Ten ideas, three starred.', updated: ago(70), look: { shape: 'box', acc: 'glasses', accColor: '#e2574f' } },
+      { id: 'b12', room: 'cc', name: 'Post header image', status: 'work', link: 'https://chatgpt.com/c/sample-123', note: 'First two versions ready.', updated: ago(0.1), look: { eyes: 'happy', acc: 'cap', accColor: '#f2a33a' } },
+    ];
+    s.chat = [
+      { role: 'user', content: 'Add a bot to Content Creation: https://chatgpt.com/c/sample-123\nIt makes the post header image, still working. Give it an orange cap.' },
+      { role: 'assistant', content: 'Added "Post header image" to Content Creation as Working, with an orange cap and happy eyes.', actions: ['Added bot: Post header image'] },
+      { role: 'user', content: 'Make every Gemini bot purple' },
+      { role: 'assistant', content: 'Done: all Gemini bots are now purple.', actions: ['Updated type: Gemini'] },
+    ];
+    s.types.Gemini.color = '#7a5af5';
+    return s;
   }
 
   let state;
-  try { state = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch (e) { state = sample(); }
+  try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+  state = Object.assign(empty(), state || {});
+  state.types = Object.assign(DEFAULT_TYPES(), state.types);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage off */ } };
 
-  let ui = { room: 'all', filter: 'all', sel: null, tab: 'chat', busy: false };
+  const ui = { room: 'all', filter: 'all', sel: null, tab: 'chat', busy: false };
   let views = { all: [0, 0, 1, 1], rooms: {} }, vb = null, raf = 0;
   const svg = $('map');
 
   const roomOf = (id) => state.rooms.find((r) => r.id === id);
   const findRoom = (v) => state.rooms.find((r) => r.id === v || r.name.toLowerCase() === String(v || '').toLowerCase());
   const botOf = (id) => state.bots.find((b) => b.id === id);
-  const lookOf = (b) => Object.assign({ color: roomOf(b.room)?.color || '#7a5af5' }, b.look);
-  const when = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 6e4; if (d < 60) return 'לפני ' + Math.max(1, Math.round(d)) + ' דק׳'; if (d < 1440) return 'לפני ' + Math.round(d / 60) + ' שע׳'; const n = Math.round(d / 1440); return n === 1 ? 'אתמול' : 'לפני ' + n + ' ימים'; };
+  const typeStyle = (name) => state.types[name] || state.types.Other;
+  // The look of one bot: its type's colour and emblem, then whatever the user set on the bot itself.
+  function styleOf(b) {
+    const t = typeStyle(typeOf(b.link));
+    const look = Object.assign({ color: t.color }, b.look);
+    return { look, emblem: b.look?.emblem === 'none' ? null : t.emblem };
+  }
+  const when = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 6e4; if (d < 60) return Math.max(1, Math.round(d)) + 'm ago'; if (d < 1440) return Math.round(d / 60) + 'h ago'; const n = Math.round(d / 1440); return n === 1 ? 'yesterday' : n + 'd ago'; };
+  const charSvg = (b, sleeping, vbx = '-17 -36 34 40') => { const st = styleOf(b); return `<svg viewBox="${vbx}" aria-hidden="true">${OA.character(st.look, sleeping, st.emblem)}</svg>`; };
 
   // ---------- view box ----------
   const setVB = (v) => svg.setAttribute('viewBox', v.map((n) => n.toFixed(1)).join(' '));
@@ -75,46 +97,45 @@
 
   // ---------- render ----------
   function render() {
-    views = OA.renderOffice(svg, state, ui.sel);
+    views = OA.renderOffice(svg, state, ui.sel, styleOf);
     if (ui.room !== 'all' && !roomOf(ui.room)) ui.room = 'all';
     go(ui.room === 'all' ? views.all : views.rooms[ui.room]);
     $('officeName').textContent = state.office;
     const n = (s) => state.bots.filter((b) => b.status === s).length;
-    $('counts').innerHTML = `${state.rooms.length} חדרים · ${state.bots.length} בוטים · <b>${n('wait')} מחכים לך</b> · ${n('work')} בעבודה`;
-    $('nav').innerHTML = `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">כל המשרד</button>` +
-      state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('');
+    $('counts').innerHTML = `${state.rooms.length} rooms · ${state.bots.length} bots · <b>${n('wait')} need you</b> · ${n('work')} working`;
+    $('nav').innerHTML = state.rooms.length ? `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">Whole office</button>` +
+      state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') : '';
+    $('emptyOffice').hidden = state.rooms.length > 0;
     renderCard(); renderList(); renderTab();
   }
 
   function renderCard() {
     const c = $('card'), b = botOf(ui.sel);
     if (!b) { c.classList.remove('on'); return; }
-    const r = roomOf(b.room), st = OA.STATUS[b.status], prov = detect(b.link);
-    c.innerHTML = `<button class="x" type="button" data-act="close" aria-label="סגירה">×</button>
-      <div class="row"><span class="tag" style="background:${esc(r?.color)}">${esc(r?.name)}</span><span class="tag" style="background:${st.c}">${st.he}</span>${prov ? `<span class="tag prov">${esc(prov)}</span>` : ''}<span class="when">${when(b.updated)}</span></div>
+    const r = roomOf(b.room), st = OA.STATUS[b.status], ty = typeOf(b.link), tc = typeStyle(ty).color;
+    c.innerHTML = `<button class="x" type="button" data-act="close" aria-label="Close">×</button>
+      <div class="row"><span class="tag" style="background:${esc(r?.color)}">${esc(r?.name)}</span><span class="tag" style="background:${st.c}">${st.label}</span><span class="tag" style="background:${esc(tc)}">${esc(ty)}</span><span class="when">${when(b.updated)}</span></div>
       <h2>${esc(b.name)}</h2>${b.note ? `<p>${esc(b.note)}</p>` : ''}
-      <div class="row">${b.link ? `<a class="go" href="${esc(b.link)}" target="_blank" rel="noopener">פתיחת השיחה</a>` : ''}<button class="btn small" type="button" data-act="edit">עריכה</button></div>`;
+      <div class="row">${b.link ? `<a class="go" href="${esc(b.link)}" target="_blank" rel="noopener">Open chat</a>` : ''}<button class="btn small" type="button" data-act="edit">Edit</button></div>`;
     c.classList.add('on');
   }
 
   function renderList() {
     const counts = (k) => (k === 'all' ? state.bots.length : state.bots.filter((b) => b.status === k).length);
-    $('filters').innerHTML = [['all', 'הכל'], ['wait', 'מחכים לך'], ['work', 'בעבודה'], ['sched', 'מתוזמן'], ['done', 'סיימו']]
+    $('filters').innerHTML = [['all', 'All'], ['wait', 'Needs you'], ['work', 'Working'], ['sched', 'Scheduled'], ['done', 'Done']]
       .map(([k, l]) => `<button type="button" id="f-${k}" data-f="${k}" aria-pressed="${ui.filter === k}">${k !== 'all' ? `<span class="dot" style="background:${OA.STATUS[k].c}"></span>` : ''}${l} (${counts(k)})</button>`).join('');
     const ord = { wait: 0, work: 1, sched: 2, done: 3 };
     const rows = state.bots.filter((b) => (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room))
       .sort((a, b) => ord[a.status] - ord[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0));
-    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}"><svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character(lookOf(b), b.status === 'done')}</svg><div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].he} · ${esc(detect(b.link) || 'בלי קישור')} · ${when(b.updated)}</span></div></button>`).join('')
-      : '<p class="empty">אין בוטים בסינון הזה.</p>';
+    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].label} · ${esc(typeOf(b.link))} · ${when(b.updated)}</span></div></button>`).join('')
+      : `<p class="empty">${state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
   }
 
   // ---------- panel tabs ----------
   function renderTab() {
     document.querySelectorAll('.tabs button').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === ui.tab));
     const body = $('tabbody');
-    if (ui.tab === 'chat') body.innerHTML = chatHTML();
-    if (ui.tab === 'bot') body.innerHTML = botHTML();
-    if (ui.tab === 'settings') body.innerHTML = settingsHTML();
+    body.innerHTML = ui.tab === 'chat' ? chatHTML() : ui.tab === 'bot' ? botHTML() : settingsHTML();
     body.classList.toggle('chatmode', ui.tab === 'chat');
     if (ui.tab === 'chat') { const c = body.querySelector('.chat'); if (c) c.scrollTop = c.scrollHeight; }
   }
@@ -122,113 +143,129 @@
   function chatHTML() {
     const s = state.settings, p = OA.PROVIDERS[s.provider];
     const msgs = state.chat.map((m) => `<div class="msg ${m.role}${m.err ? ' err' : ''}">${esc(m.content)}${(m.actions || []).map((a) => `<div class="act">✓ ${esc(a)}</div>`).join('')}</div>`).join('');
-    return `<div class="provider"><label for="chatProvider">מודל</label><select id="chatProvider">${Object.entries(OA.PROVIDERS).map(([k, v]) => `<option value="${k}"${k === s.provider ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select><span class="when">${s.keys[s.provider] ? 'מפתח שמור' : 'אין מפתח'}</span></div>
-      <div class="chat">${msgs || '<p class="empty">כתבו מה לשנות במשרד, למשל: "תוסיף את השיחה הזאת לחדר Course ותן לה אוזניות".</p>'}${ui.busy ? `<div class="msg assistant">${esc(p.label)} חושב…</div>` : ''}</div>
-      <form class="composer" id="chatForm"><textarea id="chatInput" placeholder="מה לשנות במשרד?" aria-label="הודעה"></textarea><button class="btn primary" type="submit"${ui.busy ? ' disabled' : ''}>שליחה</button></form>
-      ${state.sample ? '<p class="hint">השיחה והבוטים כאן הם דוגמה.</p>' : ''}`;
+    return `<div class="provider"><label for="chatProvider">Model</label><select id="chatProvider">${Object.entries(OA.PROVIDERS).map(([k, v]) => `<option value="${k}"${k === s.provider ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select><span class="when">${s.keys[s.provider] ? 'key saved' : 'no key'}</span></div>
+      <div class="chat">${msgs || '<p class="empty">Tell the chat what to change, for example: “Add a room called Research” or “Put this link in Research, it needs me, and give it headphones”.</p>'}${ui.busy ? `<div class="msg assistant">${esc(p.label)} is thinking…</div>` : ''}</div>
+      <form class="composer" id="chatForm"><textarea id="chatInput" placeholder="What should change?" aria-label="Message"></textarea><button class="btn primary" type="submit"${ui.busy ? ' disabled' : ''}>Send</button></form>
+      ${state.demo ? '<p class="hint">This is a demo office with sample chats.</p>' : ''}`;
   }
 
-  function seg(id, map, cur) { return `<div class="seg" id="${id}">${Object.entries(map).map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === cur}">${esc(v)}</button>`).join('')}</div>`; }
-  function swatches(id, list, cur) { return `<div class="swatches" id="${id}">${list.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === cur}"></button>`).join('')}<input type="color" data-v="custom" value="${esc(cur || list[0])}" aria-label="צבע אחר"></div>`; }
+  const seg = (id, map, cur) => `<div class="seg" id="${id}">${Object.entries(map).map(([k, v]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${k === cur}">${esc(v)}</button>`).join('')}</div>`;
+  const swatches = (id, list, cur, extra = '') => `<div class="swatches" id="${id}">${extra}${list.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === cur}"></button>`).join('')}<input type="color" data-v="custom" value="${esc(cur || list[0])}" aria-label="Custom colour"></div>`;
+  const statusMap = () => Object.fromEntries(Object.entries(OA.STATUS).map(([k, v]) => [k, v.label]));
 
   function botHTML() {
     const b = botOf(ui.sel);
-    if (!b) return `<p class="empty">בחרו בוט במשרד, או</p><button class="btn primary" type="button" data-act="new">+ בוט חדש</button>`;
-    const L = lookOf(b);
-    return `<div class="preview"><svg viewBox="-24 -46 48 54" aria-hidden="true"><ellipse cx="0" cy="2" rx="15" ry="5" fill="#0002"/>${OA.character(L, false)}</svg><div><b>${esc(b.name)}</b><div class="when">${esc(detect(b.link) || 'בלי קישור')}</div></div></div>
-      <div class="f">גוף${seg('lShape', OA.SHAPES, L.shape || 'blob')}</div>
-      <div class="f">צבע${swatches('lColor', COLORS, L.color)}</div>
-      <div class="f">עיניים${seg('lEyes', OA.EYES, L.eyes || 'dot')}</div>
-      <div class="f">אביזר${seg('lAcc', OA.ACCS, L.acc || 'none')}</div>
-      <div class="f">צבע האביזר${swatches('lAccColor', ACC_COLORS, L.accColor || ACC_COLORS[0])}</div>
-      <label class="f">או תארו את הדמות לצ׳אט<textarea id="lDescribe" placeholder="למשל: רובוט גבוה בירוק עם אנטנה אדומה ועיניים שמחות"></textarea></label>
-      <div class="row"><button class="btn small" type="button" data-act="describe">עיצוב עם AI</button></div>
-      <h3>פרטים</h3>
-      <label class="f">שם<input type="text" id="bName" value="${esc(b.name)}"></label>
-      <label class="f">קישור לשיחה<input type="url" id="bLink" value="${esc(b.link || '')}" dir="ltr"></label>
-      <label class="f">חדר<select id="bRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === b.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <div class="f">סטטוס${seg('bStatus', Object.fromEntries(Object.entries(OA.STATUS).map(([k, v]) => [k, v.he])), b.status)}</div>
-      <label class="f">הערה<textarea id="bNote">${esc(b.note || '')}</textarea></label>
-      <div class="row"><button class="btn small danger" type="button" data-act="delete">מחיקת הבוט</button></div>`;
+    if (!b) return `<p class="empty">Pick a bot in the office to edit it.</p>${state.rooms.length ? '<button class="btn primary" type="button" data-act="new">+ New bot</button>' : ''}`;
+    const L = styleOf(b).look, ty = typeOf(b.link), own = !!b.look?.color;
+    return `<div class="preview">${charSvg(b, false, '-24 -46 48 54')}<div><b>${esc(b.name)}</b><div class="when">${esc(ty)} bot</div></div></div>
+      <div class="f">Body${seg('lShape', OA.SHAPES, L.shape || 'blob')}</div>
+      <div class="f">Colour${swatches('lColor', COLORS, own ? L.color : '', `<button type="button" class="typec" data-v="type" style="background:${esc(typeStyle(ty).color)}" aria-pressed="${!own}" title="Use the ${esc(ty)} colour">${esc(ty[0])}</button>`)}</div>
+      <div class="f">Eyes${seg('lEyes', OA.EYES, L.eyes || 'dot')}</div>
+      <div class="f">Accessory${seg('lAcc', OA.ACCS, L.acc || 'none')}</div>
+      <div class="f">Accessory colour${swatches('lAccColor', ACC_COLORS, L.accColor || ACC_COLORS[0])}</div>
+      <label class="f">Or describe it to the chat<textarea id="lDescribe" placeholder="A tall green robot with a red antenna and happy eyes"></textarea></label>
+      <div class="row"><button class="btn small" type="button" data-act="describe">Design with AI</button></div>
+      <h3>Details</h3>
+      <label class="f">Name<input type="text" id="bName" value="${esc(b.name)}"></label>
+      <label class="f">Chat link<input type="url" id="bLink" value="${esc(b.link || '')}"></label>
+      <label class="f">Room<select id="bRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === b.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <div class="f">Status${seg('bStatus', statusMap(), b.status)}</div>
+      <label class="f">Note<textarea id="bNote">${esc(b.note || '')}</textarea></label>
+      <div class="row"><button class="btn small danger" type="button" data-act="delete">Delete bot</button></div>`;
   }
 
   function settingsHTML() {
     const s = state.settings, p = OA.PROVIDERS[s.provider];
-    return `<h3>המודל לצ׳אט</h3>${seg('sProvider', Object.fromEntries(Object.entries(OA.PROVIDERS).map(([k, v]) => [k, v.label])), s.provider)}
-      <label class="f">מודל<input type="text" id="sModel" dir="ltr" value="${esc(s.models[s.provider] || p.model)}"></label>
-      <label class="f">מפתח API<input type="password" id="sKey" dir="ltr" autocomplete="off" placeholder="${esc(p.keyHint)}" value="${esc(s.keys[s.provider] || '')}"></label>
-      <p class="hint">המפתח נשמר רק בדפדפן הזה ונשלח רק ל-${esc(p.label)}. ChatGPT עובד דרך OpenRouter, כי OpenAI לא מאפשרת קריאות ישירות מדפדפן.</p>
-      <h3>המשרד</h3><label class="f">שם המשרד<input type="text" id="sOffice" value="${esc(state.office)}"></label>
-      <h3>חדרים</h3>${state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="צבע"><input type="text" class="rName" value="${esc(r.name)}" aria-label="שם החדר" style="flex:1"><select class="rTheme" aria-label="עיצוב" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="מחיקת החדר">×</button></div>`).join('')}
-      <h3>גיבוי</h3><div class="row"><button class="btn small" type="button" data-act="copy">העתקת JSON</button><label class="btn small" style="display:inline-flex;align-items:center">ייבוא<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn small danger" type="button" data-act="reset">איפוס לדוגמה</button></div>`;
+    const typeRows = Object.entries(state.types).map(([name, t]) => {
+      const fake = { link: '', look: {} }, em = t.emblem || {};
+      return `<div class="typerow" data-type="${esc(name)}"><svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character({ color: t.color }, false, em)}</svg>
+        <b>${esc(name)}</b><input type="color" class="tColor" value="${esc(t.color)}" aria-label="${esc(name)} colour">
+        <select class="tEmblem" aria-label="${esc(name)} emblem">${Object.entries(OA.EMBLEMS).map(([k, v]) => `<option value="${k}"${k === (em.type || 'none') ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        ${em.type === 'image' ? `<label class="btn small">Upload<input type="file" class="tImage" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>` : `<input type="color" class="tEmColor" value="${esc(em.color || '#ffffff')}" aria-label="${esc(name)} emblem colour">`}</div>`;
+    }).join('');
+    return `<h3>Chat model</h3>${seg('sProvider', Object.fromEntries(Object.entries(OA.PROVIDERS).map(([k, v]) => [k, v.label])), s.provider)}
+      <label class="f">Model<input type="text" id="sModel" value="${esc(s.models[s.provider] || p.model)}"></label>
+      <label class="f">API key<input type="password" id="sKey" autocomplete="off" placeholder="${esc(p.keyHint)}" value="${esc(s.keys[s.provider] || '')}"></label>
+      <p class="hint">Your key stays in this browser and is sent only to ${esc(p.label)}. ChatGPT goes through OpenRouter, because OpenAI doesn't accept calls straight from a browser.</p>
+      <h3>Bot types</h3>
+      <p class="hint">Each kind of chat gets its own colour and emblem. Cubicle ships no company logos; choose “My image” to upload your own.</p>
+      ${typeRows}
+      <h3>Office</h3><label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
+      <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
+      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn small" type="button" data-act="demo">Load demo</button><button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
 
   // ---------- actions (shared by the UI and the chat) ----------
   function apply(a) {
-    const changes = a.changes || {};
+    const ch = a.changes || {};
     if (a.type === 'add_bot') {
       const room = findRoom(a.room) || state.rooms[0];
       if (!room) return null;
-      const b = { id: uid('b'), room: room.id, name: a.name || 'בוט חדש', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: new Date().toISOString(), look: a.look || {} };
-      state.bots.push(b); return 'נוסף בוט: ' + b.name;
+      const b = { id: uid('b'), room: room.id, name: a.name || 'New bot', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: new Date().toISOString(), look: a.look || {} };
+      state.bots.push(b); return 'Added bot: ' + b.name;
     }
     if (a.type === 'update_bot') {
       const b = botOf(a.id) || state.bots.find((x) => x.name === a.id); if (!b) return null;
-      if (changes.room) { const r = findRoom(changes.room); if (r) b.room = r.id; }
-      ['name', 'link', 'note'].forEach((k) => { if (k in changes) b[k] = changes[k]; });
-      if (OA.STATUS[changes.status]) b.status = changes.status;
-      if (changes.look) b.look = Object.assign({}, b.look, changes.look);
-      b.updated = new Date().toISOString(); return 'עודכן: ' + b.name;
+      if (ch.room) { const r = findRoom(ch.room); if (r) b.room = r.id; }
+      ['name', 'link', 'note'].forEach((k) => { if (k in ch) b[k] = ch[k]; });
+      if (OA.STATUS[ch.status]) b.status = ch.status;
+      if (ch.look) b.look = Object.assign({}, b.look, ch.look);
+      b.updated = new Date().toISOString(); return 'Updated: ' + b.name;
     }
-    if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'הוסר: ' + b.name; }
-    if (a.type === 'add_room') { const r = { id: uid('r'), name: a.name || 'חדר חדש', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'נוסף חדר: ' + r.name; }
-    if (a.type === 'update_room') { const r = findRoom(a.id); if (!r) return null; ['name', 'color'].forEach((k) => { if (changes[k]) r[k] = changes[k]; }); if (OA.THEMES[changes.theme]) r.theme = changes.theme; return 'עודכן חדר: ' + r.name; }
-    if (a.type === 'remove_room') { const r = findRoom(a.id); if (!r) return null; state.rooms = state.rooms.filter((x) => x !== r); state.bots = state.bots.filter((b) => b.room !== r.id); return 'הוסר חדר: ' + r.name; }
+    if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
+    if (a.type === 'add_room') { const r = { id: uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }
+    if (a.type === 'update_room') { const r = findRoom(a.id); if (!r) return null; ['name', 'color'].forEach((k) => { if (ch[k]) r[k] = ch[k]; }); if (OA.THEMES[ch.theme]) r.theme = ch.theme; return 'Updated room: ' + r.name; }
+    if (a.type === 'remove_room') { const r = findRoom(a.id); if (!r) return null; state.rooms = state.rooms.filter((x) => x !== r); state.bots = state.bots.filter((b) => b.room !== r.id); return 'Removed room: ' + r.name; }
+    if (a.type === 'update_type') {
+      const name = Object.keys(state.types).find((k) => k.toLowerCase() === String(a.name || '').toLowerCase()); if (!name) return null;
+      const t = state.types[name]; if (ch.color) t.color = ch.color;
+      if (ch.emblem && OA.EMBLEMS[ch.emblem.type] && ch.emblem.type !== 'image') t.emblem = Object.assign({}, t.emblem, ch.emblem);
+      return 'Updated type: ' + name;
+    }
     return null;
   }
 
   async function send(text) {
     const s = state.settings, p = OA.PROVIDERS[s.provider], key = s.keys[s.provider];
     state.chat.push({ role: 'user', content: text });
-    if (!key) { state.chat.push({ role: 'assistant', content: `כדי לדבר עם ${p.label} צריך מפתח API. אפשר להוסיף אותו בלשונית ההגדרות.`, err: true }); save(); renderTab(); return; }
+    if (!key) { state.chat.push({ role: 'assistant', content: `To talk to ${p.label}, add your API key in Settings.`, err: true }); save(); renderTab(); return; }
     ui.busy = true; renderTab();
     try {
       const history = state.chat.filter((m) => !m.err).slice(-12).map((m) => ({ role: m.role, content: m.content }));
       const out = OA.parseReply(await p.call(key, s.models[s.provider] || p.model, OA.systemPrompt(state), history));
       const done = out.actions.map(apply).filter(Boolean);
-      state.chat.push({ role: 'assistant', content: out.reply || (done.length ? 'בוצע.' : 'לא הבנתי מה לשנות.'), actions: done });
+      state.chat.push({ role: 'assistant', content: out.reply || (done.length ? 'Done.' : 'I’m not sure what to change.'), actions: done });
     } catch (e) {
-      state.chat.push({ role: 'assistant', content: 'השגיאה מ-' + p.label + ': ' + e.message, err: true });
+      state.chat.push({ role: 'assistant', content: p.label + ' error: ' + e.message, err: true });
     }
-    ui.busy = false; state.sample = false; save(); render();
+    ui.busy = false; state.demo = false; save(); render();
   }
 
   // ---------- dialogs ----------
   const dlg = $('dlg'), form = $('dlgForm');
   function openAddBot() {
-    form.innerHTML = `<h2>בוט חדש</h2>
-      <label class="f">קישור לשיחה<input type="url" id="nLink" dir="ltr" placeholder="https://chatgpt.com/c/…" required></label>
-      <div class="detect" id="nDetect">הדביקו קישור מ-ChatGPT, Claude, Gemini או כל כלי אחר.</div>
-      <label class="f">שם<input type="text" id="nName" placeholder="על מה השיחה?"></label>
-      <label class="f">חדר<select id="nRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === ui.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <div class="f">סטטוס${seg('nStatus', Object.fromEntries(Object.entries(OA.STATUS).map(([k, v]) => [k, v.he])), 'wait')}</div>
-      <div class="end"><button class="btn primary" type="submit" value="ok">הוספה למשרד</button><button class="btn" type="button" data-act="cancel">ביטול</button></div>`;
-    form.dataset.kind = 'bot';
-    dlg.showModal();
+    if (!state.rooms.length) { openAddRoom(); return; }
+    form.innerHTML = `<h2>New bot</h2>
+      <label class="f">Chat link<input type="url" id="nLink" placeholder="https://chatgpt.com/c/…" required></label>
+      <div class="detect" id="nDetect">Paste a link from ChatGPT, Claude, Gemini or any other tool.</div>
+      <label class="f">Name<input type="text" id="nName" placeholder="What is this chat about?"></label>
+      <label class="f">Room<select id="nRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === ui.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <div class="f">Status${seg('nStatus', statusMap(), 'wait')}</div>
+      <div class="end"><button class="btn primary" type="submit">Add to office</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
+    form.dataset.kind = 'bot'; dlg.showModal();
   }
   function openAddRoom() {
-    form.innerHTML = `<h2>חדר חדש</h2>
-      <label class="f">שם הפרויקט<input type="text" id="rnName" required></label>
-      <div class="f">עיצוב${seg('rnTheme', OA.THEMES, 'lounge')}</div>
-      <div class="f">צבע${swatches('rnColor', COLORS, COLORS[state.rooms.length % COLORS.length])}</div>
-      <div class="end"><button class="btn primary" type="submit" value="ok">הוספת חדר</button><button class="btn" type="button" data-act="cancel">ביטול</button></div>`;
-    form.dataset.kind = 'room';
-    dlg.showModal();
+    form.innerHTML = `<h2>New room</h2>
+      <label class="f">Project name<input type="text" id="rnName" placeholder="e.g. Research" required></label>
+      <div class="f">Style${seg('rnTheme', OA.THEMES, 'factory')}</div>
+      <div class="f">Colour${swatches('rnColor', COLORS, COLORS[state.rooms.length % COLORS.length])}</div>
+      <div class="end"><button class="btn primary" type="submit">Add room</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
+    form.dataset.kind = 'room'; dlg.showModal();
   }
-  OA.openAddBot = openAddBot;
 
   // ---------- events ----------
-  function select(id) { ui.sel = id; render(); }
+  const select = (id) => { ui.sel = id; render(); };
+  const setLook = (b, patch) => { b.look = Object.assign({}, b.look, patch); Object.keys(b.look).forEach((k) => b.look[k] === undefined && delete b.look[k]); };
 
   svg.addEventListener('click', (e) => {
     const g = e.target.closest('.bot'); if (g) { select(g.dataset.b); return; }
@@ -243,16 +280,18 @@
     if (a === 'close') select(null);
     if (a === 'edit') { ui.tab = 'bot'; renderTab(); }
   });
+  $('emptyOffice').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'room') openAddRoom();
+    if (a === 'demo') { state = demo(); save(); render(); }
+  });
   document.querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) { ui.tab = t.dataset.tab; renderTab(); } });
   $('addBot').addEventListener('click', openAddBot);
   $('addRoom').addEventListener('click', openAddRoom);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.open) { ui.sel = null; ui.room = 'all'; render(); } });
 
   const body = $('tabbody');
-  body.addEventListener('submit', (e) => {
-    if (e.target.id !== 'chatForm') return;
-    e.preventDefault(); const t = $('chatInput').value.trim(); if (t && !ui.busy) send(t);
-  });
+  body.addEventListener('submit', (e) => { if (e.target.id !== 'chatForm') return; e.preventDefault(); const t = $('chatInput').value.trim(); if (t && !ui.busy) send(t); });
   body.addEventListener('keydown', (e) => { if (e.target.id === 'chatInput' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); body.querySelector('#chatForm').requestSubmit(); } });
   body.addEventListener('change', (e) => {
     const t = e.target, b = botOf(ui.sel), s = state.settings;
@@ -261,17 +300,32 @@
     if (b && t.id === 'bLink') b.link = t.value.trim();
     if (b && t.id === 'bRoom') b.room = t.value;
     if (b && t.id === 'bNote') b.note = t.value;
-    if (b && t.closest('#lColor') && t.type === 'color') b.look = Object.assign({}, b.look, { color: t.value });
-    if (b && t.closest('#lAccColor') && t.type === 'color') b.look = Object.assign({}, b.look, { accColor: t.value });
+    if (b && t.closest('#lColor') && t.type === 'color') setLook(b, { color: t.value });
+    if (b && t.closest('#lAccColor') && t.type === 'color') setLook(b, { accColor: t.value });
     if (t.id === 'sModel') s.models[s.provider] = t.value.trim();
     if (t.id === 'sKey') s.keys[s.provider] = t.value.trim();
     if (t.id === 'sOffice') state.office = t.value.trim() || state.office;
     const row = t.closest('[data-room]');
     if (row && ui.tab === 'settings') { const r = roomOf(row.dataset.room); if (t.classList.contains('rName')) r.name = t.value.trim() || r.name; if (t.classList.contains('rColor')) r.color = t.value; if (t.classList.contains('rTheme')) r.theme = t.value; }
-    if (t.id === 'sImport' && t.files[0]) { t.files[0].text().then((x) => { try { const j = JSON.parse(x); if (j.rooms && j.bots) { state = Object.assign(sample(), j, { sample: false }); save(); render(); } } catch (err) { /* bad file */ } }); return; }
+    const trow = t.closest('[data-type]');
+    if (trow) {
+      const ty = state.types[trow.dataset.type];
+      if (t.classList.contains('tColor')) ty.color = t.value;
+      if (t.classList.contains('tEmblem')) ty.emblem = Object.assign({}, ty.emblem, { type: t.value });
+      if (t.classList.contains('tEmColor')) ty.emblem = Object.assign({}, ty.emblem, { color: t.value });
+      if (t.classList.contains('tImage') && t.files[0]) {
+        if (t.files[0].size > 200000) { alertRow(trow, 'Image is over 200 KB'); return; }
+        const rd = new FileReader(); rd.onload = () => { ty.emblem = { type: 'image', src: rd.result }; save(); render(); }; rd.readAsDataURL(t.files[0]); return;
+      }
+    }
+    if (t.id === 'sImport' && t.files[0]) {
+      t.files[0].text().then((x) => { try { const j = JSON.parse(x); if (Array.isArray(j.rooms) && Array.isArray(j.bots)) { state = Object.assign(empty(), j, { demo: false, settings: state.settings }); state.types = Object.assign(DEFAULT_TYPES(), j.types); save(); render(); } } catch (err) { /* not a Cubicle file */ } });
+      return;
+    }
     if (b) b.updated = new Date().toISOString();
     save(); render();
   });
+  function alertRow(row, msg) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = msg; row.after(p); }
   body.addEventListener('click', (e) => {
     const btn = e.target.closest('button'); if (!btn) return;
     const b = botOf(ui.sel), s = state.settings, segEl = btn.closest('.seg, .swatches');
@@ -279,44 +333,47 @@
       const v = btn.dataset.v, id = segEl.id;
       if (id === 'sProvider') s.provider = v;
       if (b && id === 'bStatus') { b.status = v; b.updated = new Date().toISOString(); }
-      if (b && id === 'lShape') b.look = Object.assign({}, b.look, { shape: v });
-      if (b && id === 'lEyes') b.look = Object.assign({}, b.look, { eyes: v });
-      if (b && id === 'lAcc') b.look = Object.assign({}, b.look, { acc: v });
-      if (b && id === 'lColor') b.look = Object.assign({}, b.look, { color: v });
-      if (b && id === 'lAccColor') b.look = Object.assign({}, b.look, { accColor: v });
+      if (b && id === 'lShape') setLook(b, { shape: v });
+      if (b && id === 'lEyes') setLook(b, { eyes: v });
+      if (b && id === 'lAcc') setLook(b, { acc: v });
+      if (b && id === 'lColor') setLook(b, { color: v === 'type' ? undefined : v });
+      if (b && id === 'lAccColor') setLook(b, { accColor: v });
       save(); render(); return;
     }
     const act = btn.dataset.act;
     if (act === 'new') openAddBot();
     if (act === 'delete' && b) { state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
-    if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`עצב מחדש את המראה של הבוט "${b.name}" (id: ${b.id}): ${d}`); } }
+    if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
     if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
-    if (act === 'copy') { navigator.clipboard?.writeText(JSON.stringify({ office: state.office, rooms: state.rooms, bots: state.bots }, null, 2)).then(() => { btn.textContent = 'הועתק'; }, () => { btn.textContent = 'ההעתקה נחסמה'; }); }
-    if (act === 'reset') { state = sample(); ui.sel = null; ui.room = 'all'; save(); render(); }
+    if (act === 'copy') { const { settings, chat, ...data } = state; navigator.clipboard?.writeText(JSON.stringify(data, null, 2)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
+    if (act === 'demo') { const keep = state.settings; state = demo(); state.settings = keep; ui.sel = null; ui.room = 'all'; save(); render(); }
+    if (act === 'clear') { const keep = state.settings; state = empty(); state.settings = keep; ui.sel = null; ui.room = 'all'; save(); render(); }
   });
 
   form.addEventListener('input', (e) => {
     if (e.target.id !== 'nLink') return;
-    const p = detect(e.target.value.trim());
-    $('nDetect').innerHTML = p ? `זוהה: <b>${esc(p)}</b>` : 'הדביקו קישור מ-ChatGPT, Claude, Gemini או כל כלי אחר.';
+    const v = e.target.value.trim(), ty = typeOf(v), t = typeStyle(ty);
+    $('nDetect').innerHTML = v ? `<svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character({ color: t.color }, false, t.emblem)}</svg> Detected: <b>${esc(ty)}</b>` : 'Paste a link from ChatGPT, Claude, Gemini or any other tool.';
   });
   form.addEventListener('click', (e) => {
     const btn = e.target.closest('button'); if (!btn) return;
     if (btn.dataset.act === 'cancel') { dlg.close(); return; }
-    const segEl = btn.closest('.seg, .swatches'); if (segEl && btn.dataset.v) { segEl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === btn)); }
+    const segEl = btn.closest('.seg, .swatches'); if (segEl && btn.dataset.v) segEl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === btn));
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const pick = (id) => form.querySelector(`#${id} [aria-pressed=true]`)?.dataset.v;
     if (form.dataset.kind === 'bot') {
-      const link = $('nLink').value.trim();
-      apply({ type: 'add_bot', link, name: $('nName').value.trim() || (detect(link) ? 'שיחה ב-' + detect(link) : 'בוט חדש'), room: $('nRoom').value, status: pick('nStatus') || 'wait' });
+      const link = $('nLink').value.trim(), ty = typeOf(link);
+      apply({ type: 'add_bot', link, name: $('nName').value.trim() || (ty !== 'Other' ? ty + ' chat' : 'New bot'), room: $('nRoom').value, status: pick('nStatus') || 'wait' });
       ui.sel = state.bots[state.bots.length - 1].id;
     } else {
-      apply({ type: 'add_room', name: $('rnName').value.trim(), theme: pick('rnTheme'), color: pick('rnColor') });
+      const custom = form.querySelector('#rnColor input[type=color]');
+      apply({ type: 'add_room', name: $('rnName').value.trim(), theme: pick('rnTheme'), color: pick('rnColor') || custom.value });
     }
-    state.sample = false; dlg.close(); save(); render();
+    state.demo = false; dlg.close(); save(); render();
   });
+  form.addEventListener('change', (e) => { if (e.target.type === 'color') e.target.closest('.swatches')?.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); });
 
   render();
 })();

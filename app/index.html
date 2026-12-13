@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,40 +14,46 @@
   <div class="brand">
     <svg class="logo" viewBox="-24 -36 48 46" aria-hidden="true"><ellipse cx="0" cy="6" rx="17" ry="5" fill="#0002"/><path d="M-16,4 C-18,-30 18,-30 16,4 Z" fill="#7a5af5" stroke="#2b2833" stroke-width="2.5"/><circle cx="-6" cy="-11" r="3.2" fill="#fff"/><circle cx="6" cy="-11" r="3.2" fill="#fff"/><circle cx="-5.4" cy="-10.6" r="1.6" fill="#2b2833"/><circle cx="6.6" cy="-10.6" r="1.6" fill="#2b2833"/><path d="M-13,-12 C-13,-34 13,-34 13,-12" fill="none" stroke="#2b2833" stroke-width="3"/><rect x="-17" y="-16" width="6" height="10" rx="2.5" fill="#f2a33a" stroke="#2b2833" stroke-width="1.5"/><rect x="11" y="-16" width="6" height="10" rx="2.5" fill="#f2a33a" stroke="#2b2833" stroke-width="1.5"/></svg>
     <div>
-      <h1 id="officeName">המשרד שלי</h1>
+      <h1 id="officeName">My office</h1>
       <div class="sub" id="counts"></div>
     </div>
   </div>
   <div class="tools">
-    <button class="btn primary" id="addBot" type="button">+ בוט חדש</button>
-    <button class="btn" id="addRoom" type="button">+ חדר</button>
+    <button class="btn primary" id="addBot" type="button">+ New bot</button>
+    <button class="btn" id="addRoom" type="button">+ Room</button>
   </div>
 </header>
 
-<nav class="rooms" id="nav" aria-label="מעבר לחדר"></nav>
+<nav class="rooms" id="nav" aria-label="Rooms"></nav>
 
 <main class="work">
-  <section class="stage" aria-label="המשרד">
-    <svg id="map" role="img" aria-label="מפת המשרד"></svg>
+  <section class="stage" aria-label="Office">
+    <svg id="map" role="img" aria-label="Office map"></svg>
+    <div class="emptyOffice" id="emptyOffice" hidden>
+      <svg viewBox="-30 -44 60 52" aria-hidden="true"><ellipse cx="0" cy="4" rx="20" ry="6" fill="#0002"/><path d="M-16,4 C-18,-30 18,-30 16,4 Z" fill="#7a5af5" stroke="#2b2833" stroke-width="2.5"/><circle cx="-6" cy="-11" r="3.2" fill="#fff"/><circle cx="6" cy="-11" r="3.2" fill="#fff"/><circle cx="-5.4" cy="-10.6" r="1.6" fill="#2b2833"/><circle cx="6.6" cy="-10.6" r="1.6" fill="#2b2833"/></svg>
+      <h2>Your office is empty</h2>
+      <p>Start with a room for each project. Rooms, colours and characters are all yours to design.</p>
+      <div class="row"><button class="btn primary" type="button" data-act="room">+ Add a room</button><button class="btn" type="button" data-act="demo">Load demo office</button></div>
+    </div>
     <div class="card" id="card" aria-live="polite"></div>
   </section>
 
-  <aside class="panel" aria-label="עריכה">
+  <aside class="panel" aria-label="Editor">
     <div class="tabs" role="tablist">
-      <button role="tab" id="tab-chat" data-tab="chat" type="button">צ׳אט</button>
-      <button role="tab" id="tab-bot" data-tab="bot" type="button">בוט</button>
-      <button role="tab" id="tab-settings" data-tab="settings" type="button">הגדרות</button>
+      <button role="tab" id="tab-chat" data-tab="chat" type="button">Chat</button>
+      <button role="tab" id="tab-bot" data-tab="bot" type="button">Bot</button>
+      <button role="tab" id="tab-settings" data-tab="settings" type="button">Settings</button>
     </div>
     <div class="tabbody" id="tabbody"></div>
   </aside>
 </main>
 
-<section class="dock" aria-label="כל הבוטים">
+<section class="dock" aria-label="All bots">
   <div class="filters" id="filters"></div>
   <div class="list" id="list"></div>
 </section>
 
-<footer class="foot">Cubicle · קוד פתוח · הכול נשמר רק בדפדפן הזה, והמפתחות נשלחים רק לספק שבחרת.</footer>
+<footer class="foot">Cubicle · open source · Everything is saved in this browser only, and your keys go only to the provider you choose.</footer>
 
 <dialog id="dlg">
   <form id="dlgForm" method="dialog"></form>

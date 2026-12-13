@@ -27,7 +27,7 @@
         });
         if (!res.ok) throw await readError(res);
         const j = await res.json();
-        if (j.stop_reason === 'refusal') throw new Error('המודל סירב לבקשה הזאת.');
+        if (j.stop_reason === 'refusal') throw new Error('The model declined this request.');
         return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
       },
     },
@@ -51,7 +51,7 @@
       },
     },
     openrouter: {
-      label: 'ChatGPT דרך OpenRouter',
+      label: 'ChatGPT (via OpenRouter)',
       model: 'openai/gpt-5',
       keyHint: 'sk-or-…',
       async call(key, model, system, messages) {
@@ -72,6 +72,7 @@
     const office = {
       rooms: state.rooms.map((r) => ({ id: r.id, name: r.name, color: r.color, theme: r.theme })),
       bots: state.bots.map((b) => ({ id: b.id, name: b.name, room: b.room, status: b.status, link: b.link, note: b.note, look: b.look })),
+      botTypes: state.types,
     };
     return `You edit Cubicle, a game-like office where each AI conversation is a character in a project room.
 Reply ONLY with JSON: {"reply": "<short answer in the user's language>", "actions": [ ... ]}.
@@ -82,9 +83,11 @@ Actions (use only these):
 - {"type":"add_room","name","color","theme"}
 - {"type":"update_room","id","changes":{name?,color?,theme?}}
 - {"type":"remove_room","id"}
+- {"type":"update_type","name","changes":{color?,emblem?:{type,color}}}  (style shared by every bot of one kind, e.g. ChatGPT, Claude, Gemini)
 status is one of: wait (waiting for the user), work (in progress), sched (scheduled), done.
 theme is one of: factory, class, studio, lounge.
-look = {"shape": blob|box|tall|round, "color": "#hex", "eyes": dot|happy|wide|visor, "acc": none|headphones|cap|glasses|bow|antenna|crown, "accColor": "#hex"}; any field may be left out.
+look = {"shape": blob|box|tall|round, "color": "#hex", "eyes": dot|happy|wide|visor, "acc": none|headphones|cap|glasses|bow|antenna|crown, "accColor": "#hex"}; any field may be left out. A bot's kind comes from its link; leave look.color out to use its kind's color.
+emblem.type is one of: none, burst, spark, ring, hex, slash, dot.
 room in add_bot is a room id or a room name. Pick a short, clear name from the link or the user's words when none is given.
 If the request is unclear, ask in "reply" and send no actions.
 Current office: ${JSON.stringify(office)}`;

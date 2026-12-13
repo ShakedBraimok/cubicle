@@ -32,7 +32,7 @@
       `<g transform="translate(${px},${py - 14})"><ellipse cx="0" cy="-10" rx="9" ry="12" fill="#3f8f5a" ${SK}/><ellipse cx="-6" cy="-4" rx="6" ry="7" fill="#4da86a" ${SK}/><ellipse cx="6" cy="-6" rx="6" ry="8" fill="#367a4d" ${SK}/></g>`;
   }
 
-  OA.THEMES = { factory: 'מפעל', class: 'כיתה', studio: 'סטודיו', lounge: 'טרקלין' };
+  OA.THEMES = { factory: 'Factory', class: 'Classroom', studio: 'Studio', lounge: 'Lounge' };
 
   function furniture(r, ox, oy) {
     const c = r.color; let s = '';
@@ -68,9 +68,22 @@
   }
 
   // ---------- characters ----------
-  OA.SHAPES = { blob: 'טיפה', box: 'קובייה', tall: 'גבוה', round: 'עגול' };
-  OA.EYES = { dot: 'נקודות', happy: 'שמח', wide: 'גדולות', visor: 'משקף' };
-  OA.ACCS = { none: 'בלי', headphones: 'אוזניות', cap: 'כובע', glasses: 'משקפיים', bow: 'פפיון', antenna: 'אנטנה', crown: 'כתר' };
+  OA.SHAPES = { blob: 'Blob', box: 'Box', tall: 'Tall', round: 'Round' };
+  OA.EYES = { dot: 'Dots', happy: 'Happy', wide: 'Wide', visor: 'Visor' };
+  OA.ACCS = { none: 'None', headphones: 'Headphones', cap: 'Cap', glasses: 'Glasses', bow: 'Bow', antenna: 'Antenna', crown: 'Crown' };
+  OA.EMBLEMS = { none: 'None', burst: 'Burst', spark: 'Spark', ring: 'Ring', hex: 'Hexagon', slash: 'Slash', dot: 'Dot', image: 'My image' };
+  function emblem(em, y) {
+    if (!em || !em.type || em.type === 'none') return '';
+    const c = esc(em.color || '#fff'), g = (inner) => `<g transform="translate(0,${y})">${inner}</g>`;
+    if (em.type === 'image' && em.src && /^data:image\//.test(em.src)) return g(`<circle r="6.5" fill="#fff" stroke="#2b2833" stroke-width="1"/><image href="${esc(em.src)}" x="-5" y="-5" width="10" height="10" preserveAspectRatio="xMidYMid meet"/>`);
+    if (em.type === 'burst') return g([0, 30, 60, 90, 120, 150].map((a) => `<line x1="0" y1="-5.5" x2="0" y2="5.5" transform="rotate(${a})" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join(''));
+    if (em.type === 'spark') return g(`<path d="M0,-6.5 C0.8,-1.5 1.5,-0.8 6.5,0 C1.5,0.8 0.8,1.5 0,6.5 C-0.8,1.5 -1.5,0.8 -6.5,0 C-1.5,-0.8 -0.8,-1.5 0,-6.5 Z" fill="${c}"/>`);
+    if (em.type === 'ring') return g(`<circle r="4.5" fill="none" stroke="${c}" stroke-width="2.2"/>`);
+    if (em.type === 'hex') return g(`<polygon points="0,-5.5 4.8,-2.75 4.8,2.75 0,5.5 -4.8,2.75 -4.8,-2.75" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`);
+    if (em.type === 'slash') return g(`<line x1="-3.5" y1="5" x2="3.5" y2="-5" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`);
+    if (em.type === 'dot') return g(`<circle r="3.5" fill="${c}"/>`);
+    return '';
+  }
   const BODY = {
     blob: { d: 'M-12,0 C-14,-30 14,-30 12,0 Z', eye: -13, top: -23 },
     box: { d: 'M-11,0 V-20 Q-11,-26 -5,-26 H5 Q11,-26 11,-20 V0 Z', eye: -15, top: -26 },
@@ -78,7 +91,7 @@
     round: { d: 'M-12,0 A13,13 0 1 1 12,0 Z', eye: -12, top: -25 },
   };
 
-  OA.character = function (look, sleeping) {
+  OA.character = function (look, sleeping, em) {
     const L = Object.assign({ shape: 'blob', color: '#7a5af5', eyes: 'dot', acc: 'none', accColor: '#f2a33a' }, look || {});
     const b = BODY[L.shape] || BODY.blob, e = b.eye, t = b.top, ac = esc(L.accColor), col = esc(L.color);
     let eyes;
@@ -94,14 +107,14 @@
     if (L.acc === 'bow') acc = `<path d="M0,${t + 2} l-9,-6 v12 Z M0,${t + 2} l9,-6 v12 Z" fill="${ac}" stroke="#2b2833" stroke-width="1.5"/><circle cx="0" cy="${t + 2}" r="2.5" fill="${ac}" stroke="#2b2833" stroke-width="1.5"/>`;
     if (L.acc === 'antenna') acc = `<line x1="0" y1="${t + 2}" x2="0" y2="${t - 9}" stroke="#2b2833" stroke-width="2"/><circle cx="0" cy="${t - 11}" r="3.5" fill="${ac}" stroke="#2b2833" stroke-width="1.5"/>`;
     if (L.acc === 'crown') acc = `<path d="M-8,${t + 3} l-2,-10 l5,5 l5,-8 l5,8 l5,-5 l-2,10 Z" fill="${ac}" stroke="#2b2833" stroke-width="1.5" stroke-linejoin="round"/>`;
-    return `<path d="${b.d}" fill="${col}" stroke="#2b2833" stroke-width="2"/><ellipse cx="-5" cy="${t + 5}" rx="3" ry="2" fill="#fff6"/>${eyes}${acc}`;
+    return `<path d="${b.d}" fill="${col}" stroke="#2b2833" stroke-width="2"/><ellipse cx="-5" cy="${t + 5}" rx="3" ry="2" fill="#fff6"/>${emblem(em, Math.min(-5, e + 10))}${eyes}${acc}`;
   };
 
   OA.STATUS = {
-    wait: { he: 'מחכה לך', c: '#e5484d' },
-    work: { he: 'בעבודה', c: '#2f8cff' },
-    sched: { he: 'מתוזמן', c: '#c98a12' },
-    done: { he: 'סיים', c: '#8a8395' },
+    wait: { label: 'Needs you', c: '#e5484d' },
+    work: { label: 'Working', c: '#2f8cff' },
+    sched: { label: 'Scheduled', c: '#c98a12' },
+    done: { label: 'Done', c: '#8a8395' },
   };
 
   function statusTop(st, top) {
@@ -116,7 +129,7 @@
   const GRID = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2]];
   function origins(rooms) { return rooms.map((r, i) => { const g = GRID[i] || [i, 0]; return [g[0] * STEP, g[1] * STEP]; }); }
 
-  OA.renderOffice = function (svg, state, sel) {
+  OA.renderOffice = function (svg, state, sel, styleOf) {
     const rooms = state.rooms, og = origins(rooms);
     const order = rooms.map((r, i) => i).sort((a, b) => og[a][0] + og[a][1] - (og[b][0] + og[b][1]));
     let html = '';
@@ -137,12 +150,12 @@
       const [sx, sy] = P(ox, oy, H + 26), w = Math.max(60, String(r.name).length * 9.6 + 22);
       s += `<g class="sign"><rect x="${sx - w / 2}" y="${sy - 13}" width="${w}" height="26" rx="5" fill="${esc(c)}" stroke="#2b2833" stroke-width="2"/><text x="${sx}" y="${sy + 5}" text-anchor="middle">${esc(r.name)}</text></g>`;
       const mine = state.bots.filter((b) => b.room === r.id);
-      if (!mine.length) { const [ex, ey] = P(ox + 6.7, oy + 6.7); s += `<g transform="translate(${ex},${ey})"><rect x="-62" y="-16" width="124" height="30" rx="8" fill="var(--panel)" stroke="#2b2833" stroke-width="1.5" stroke-dasharray="4 3"/><text x="0" y="4" text-anchor="middle" font-size="13" fill="var(--mute)">עוד אין כאן בוטים</text></g>`; }
+      if (!mine.length) { const [ex, ey] = P(ox + 6.7, oy + 6.7); s += `<g transform="translate(${ex},${ey})"><rect x="-62" y="-16" width="124" height="30" rx="8" fill="var(--panel)" stroke="#2b2833" stroke-width="1.5" stroke-dasharray="4 3"/><text x="0" y="4" text-anchor="middle" font-size="13" fill="var(--mute)">No bots here yet</text></g>`; }
       mine.forEach((b, k) => {
         const x = ox + 4.1 + (k % 4) * 1.85, y = oy + 4.1 + Math.floor(k / 4) * 1.9, [px, py] = P(x, y);
-        const look = Object.assign({ color: c }, b.look), top = (BODY[look.shape] || BODY.blob).top;
+        const st = styleOf(b), look = st.look, top = (BODY[look.shape] || BODY.blob).top;
         const cushion = b.status === 'done' ? `<ellipse cx="0" cy="2" rx="17" ry="7" fill="${shade(c, 1.45)}" stroke="#2b2833" stroke-width="1.5"/>` : '';
-        s += `<g class="bot${b.id === sel ? ' sel' : ''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.name)}, ${OA.STATUS[b.status]?.he || ''}" transform="translate(${px},${py})"><title>${esc(b.name)}</title><ellipse class="ring" cx="0" cy="1" rx="20" ry="9"/><ellipse cx="0" cy="2" rx="13" ry="5" fill="#0003"/>${cushion}<g class="${b.status === 'work' ? 'bob' : ''}">${OA.character(look, b.status === 'done')}${statusTop(b.status, top)}</g></g>`;
+        s += `<g class="bot${b.id === sel ? ' sel' : ''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.name)}, ${OA.STATUS[b.status]?.label || ''}" transform="translate(${px},${py})"><title>${esc(b.name)}</title><ellipse class="ring" cx="0" cy="1" rx="20" ry="9"/><ellipse cx="0" cy="2" rx="13" ry="5" fill="#0003"/>${cushion}<g class="${b.status === 'work' ? 'bob' : ''}">${OA.character(look, b.status === 'done', st.emblem)}${statusTop(b.status, top)}</g></g>`;
       });
       html += s + '</g>';
       boxes[r.id] = [P(ox, oy + S)[0] - 20, P(ox, oy, H + 50)[1], S * 44 + 40, P(ox + S, oy + S, -14)[1] - P(ox, oy, H + 50)[1] + 10];

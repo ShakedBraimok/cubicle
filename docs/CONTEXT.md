@@ -31,7 +31,10 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
 5. **Design your own characters.** Body shape, colour, eyes and an accessory, chosen in an editor or described to the LLM.
 6. **Bring your own key.** The user's API key is stored only in their own browser and goes straight to the provider.
 7. **Original look.** Do not copy the Grok Bot Office design.
-8. **Desktop later, optional.** A light wrapper (Tauri) can come after the web version, mainly to get around providers that block browser calls.
+8. **English only.** The whole UI is in English, left to right.
+9. **The user designs the office.** It starts empty: rooms, colours and characters are all the user's choice. A demo office can be loaded from the empty screen or Settings.
+10. **A look per bot type.** Each kind of chat (ChatGPT, Claude, Claude Code, Gemini, Grok, Perplexity, Copilot, Other) is detected from its link and gets its own colour and emblem. Cubicle ships no company logos, since those are trademarks; users can upload their own image per type, stored only in their browser.
+11. **Desktop later, optional.** A light wrapper (Tauri) can come after the web version, mainly to get around providers that block browser calls.
 
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 

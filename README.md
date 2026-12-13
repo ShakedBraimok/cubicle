@@ -8,15 +8,17 @@ Your AIs' cubicles: an open-source, game-like office for all your AI conversatio
 - **No server:** static files. Open `app/index.html`, or host it anywhere for free.
 - **Your data stays with you:** everything is saved in your browser, with JSON export and import.
 - **Edit by chat:** pick Claude, Gemini or ChatGPT (through OpenRouter), bring your own key, and write things like "add this link to Content Creation, it's waiting for me, give it an orange cap".
-- **Design your characters:** body, colour, eyes and accessories, or describe one and let the model draw it.
+- **Your office, your design:** it starts empty. You add the rooms, pick the colours and design every character: body, eyes, accessories, or describe one and let the model draw it.
+- **A look per bot type:** ChatGPT, Claude, Gemini and other bots are detected from their links and each kind gets its own colour and emblem. No company logos are bundled; you can upload your own image per type.
 
-| | |
+| | | |
 |---|---|
-| ![Character editor](docs/screenshots/2-character-editor.png) | ![Adding a bot from a link](docs/screenshots/3-add-bot.png) |
+| ![Character editor](docs/screenshots/2-character-editor.png) | ![Bot types](docs/screenshots/3-bot-types.png) |
+| ![An empty office, ready to design](docs/screenshots/0-empty-office.png) | ![Adding a bot from a link](docs/screenshots/4-add-bot.png) |
 
 ## Run it
 
-Open `app/index.html` in a browser. That's it.
+Open `app/index.html` in a browser. That's it. Click **Load demo office** to look around first.
 
 ## Why links and not integrations?
 
