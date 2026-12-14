@@ -1,0 +1,211 @@
+# Releases Cubicle for macOS, Linux and Windows.
+#
+# - Push a tag like v0.1.0: tests, builds every platform and publishes a GitHub Release.
+# - Run it by hand (Actions › Release › Run workflow):
+#     publish off (default): a trial run that builds every platform and keeps the files
+#       as workflow artifacts, without publishing anything.
+#     publish on: releases the version in package.json from the chosen branch, creating
+#       its tag, exactly like pushing the tag.
+#
+# Every release also carries copies with fixed names, so a landing page can link to
+#   https://github.com/<owner>/<repo>/releases/latest/download/Cubicle-mac-arm64.dmg
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release of the version in package.json (off = trial run only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Tests before release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      publish: ${{ steps.v.outputs.publish }}
+      release_id: ${{ steps.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Version and changelog
+        id: v
+        env:
+          PUBLISH_INPUT: ${{ inputs.publish }}
+        run: |
+          node scripts/version.js --check
+          v=$(node -p "require('./package.json').version")
+          publish=false
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$v" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $v. Run: npm run version ${GITHUB_REF_NAME#v}"; exit 1
+            fi
+            publish=true
+          elif [[ "$PUBLISH_INPUT" == "true" ]]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+              echo "::error::v$v is already released. Run: npm run version <next version>"; exit 1
+            fi
+            publish=true
+          fi
+          if [[ "$publish" == "true" ]]; then
+            grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium && npm run test:e2e
+      - name: Create the draft release
+        id: draft
+        if: steps.v.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          v=${TAG#v}
+          cat > notes.md <<'EOT'
+          ## Download
+
+          | Computer | File |
+          | --- | --- |
+          | Mac with Apple silicon (M1 and later) | `Cubicle-mac-arm64.dmg` |
+          | Mac with Intel | `Cubicle-mac-intel.dmg` |
+          | Linux, any distribution | `Cubicle-linux-x86_64.AppImage` |
+          | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
+          | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
+          | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
+          | Windows | `Cubicle-windows-x64-setup.exe`, or `Cubicle-windows-x64.msi` |
+
+          **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
+          **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+          **Windows:** the installer is not signed yet. If Windows shows *Windows protected your PC*, click **More info**, then **Run anyway**.
+
+          EOT
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md >> notes.md
+          cat notes.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                 -f name="Cubicle $TAG" -F body=@notes.md -F draft=true --jq .id)
+          echo "Draft release $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+            rust_target: aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+            rust_target: x86_64-apple-darwin
+          - name: Linux (x86_64)
+            os: ubuntu-22.04
+          - name: Linux (ARM64)
+            os: ubuntu-22.04-arm
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux libraries for Tauri
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Mac signing
+        if: startsWith(matrix.os, 'macos')
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # With the Apple secrets (see docs/MAC_SIGNING.md): sign with the Developer ID and notarize.
+          # Without them: an ad-hoc signature, so the app is not reported as damaged.
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              [[ -n "${!v}" ]] || { echo "::error::Secret $v is missing; see docs/MAC_SIGNING.md"; exit 1; }
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+            done
+            echo "Signing with the Developer ID and notarizing."
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "::warning::No Apple secrets: ad-hoc signature only. macOS will ask users to allow the app the first time."
+          fi
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Empty on a trial run: build only, files kept as workflow artifacts.
+          releaseId: ${{ needs.check.outputs.release_id }}
+          args: ${{ matrix.args }}
+          uploadWorkflowArtifacts: true
+
+  publish:
+    name: Publish the release
+    needs: [check, build]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Add downloads with fixed names
+        env:
+          ID: ${{ needs.check.outputs.release_id }}
+        run: |
+          mkdir dl
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --paginate --jq '.[] | "\(.id) \(.name)"' |
+            while read -r aid name; do
+              gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "dl/$name"
+            done
+          ls -la dl
+          scripts/fixed-names.sh dl out
+          for f in out/*; do
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$(basename "$f")" > /dev/null
+            echo "uploaded $(basename "$f")"
+          done
+      - name: Publish
+        env:
+          ID: ${{ needs.check.outputs.release_id }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true --jq .html_url
+      - name: Check the download links
+        run: |
+          sleep 10
+          for f in out/*; do
+            url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$(basename "$f")"
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L "$url")
+            echo "$code $url"; [[ "$code" == 200 ]] || exit 1
+          done

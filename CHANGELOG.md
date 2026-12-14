@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to Cubicle are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.3] - 2026-12-14
+
+### Changed
+
+- New sample projects in the demo office, the website and the screenshots: a recipe app, a trip to Japan and a band website.
+
+### Added
+
+- A website with downloads for every computer and a version you can try in the browser, published to GitHub Pages from `site/`. Its hero is a live office drawn by the app's own code, where characters change status and notifications pop up; it also has a character maker, feature tabs that play by themselves, and a GitHub button.
+
+## 0.1.2 - 2026-12-14
+
+Releases 0.1.0 to 0.1.2 were withdrawn; 0.1.3 includes everything below.
+
+### Fixed
+
+- The office chat could change the status of a bot that follows a local session. That status now always comes from the session; the chat still changes everything else.
+- The Windows download links in the README pointed at files the release did not make. The release now carries `Cubicle-windows-x64-setup.exe` and `Cubicle-windows-x64.msi`, and a test checks every download link against the release.
+
+## 0.1.1 - 2026-12-14
+
+### Added
+
+- **Windows** installer.
+- **Works with** row on the empty office, and a filter by AI tool (with counts) above the bot list, to show that Cubicle is for every AI chat.
+- **Automatic status** for bots built from your sessions: Cubicle reads the end of each session file and shows Working while the model or a tool runs, Needs you when it asks a question, waits for a tool approval or ends its turn with a question, and Done when the turn is over. It refreshes every 15 seconds and re-reads only files that changed. The status picker is gone from New bot; chats added by link keep a manual status in the Bot tab until they can be followed.
+- The Mac app is ad-hoc signed, and the release workflow signs and notarizes it once Apple Developer secrets are set ([guide](docs/MAC_SIGNING.md)).
+
+### Fixed
+
+- Panels and dialogs were see-through in the Mac app on macOS versions with an older Safari engine.
+- Outlines were almost invisible in dark mode.
+- Codex: injected `AGENTS.md` instructions are no longer used as a session title, and ChatGPT project folders get a readable room name.
+
+### Changed
+
+- The desktop app id is now `dev.cubicle.desktop` (it ended in `.app`, which clashes with macOS bundles). An office made in 0.1.0's desktop app does not carry over: copy it first with Settings › Backup › Copy JSON, then Import it.
+- README screenshots have new file names, so GitHub no longer shows old cached copies.
+- Clearer steps for opening the unsigned Mac app on macOS 15 and later (Privacy & Security › Open Anyway).
+
+## 0.1.0 - 2026-12-14
+
+The first release.
+
+### Added
+
+- **The office:** an isometric office with a room per project and a character per AI conversation, showing who needs you, who is working, what is scheduled and what is done. One click opens the conversation.
+- **Your design:** the office starts empty. Add rooms with four styles and any colour, and design every character (body, eyes, accessory, colour).
+- **Bot types:** ChatGPT, Claude, Claude Code, Codex, Gemini, Grok, Perplexity and Copilot are detected from the link, each with its own colour and emblem. You can upload your own image per type.
+- **Edit by chat:** ask Claude, Gemini or ChatGPT (through OpenRouter) to change the office, with your own API key.
+- **Desktop app for macOS and Linux:** reads your Claude Code and Codex sessions on your computer and shows a plan (a room per project, the newest sessions) before building the office. Bots linked to a session keep their status up to date.
+- **Web version:** open `app/index.html`, no server needed.
+- Backup and restore as JSON, a demo office, light and dark themes, and a phone layout.
+
+[Unreleased]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ShakedBraimok/cucbile/releases/tag/v0.1.3

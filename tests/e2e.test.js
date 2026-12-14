@@ -1,0 +1,193 @@
+// Browser tests: open app/index.html from disk in Chromium and click through it.
+// Run with `npm run test:e2e`. No network: LLM replies and the desktop bridge are mocked.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const URL = 'file://' + path.join(__dirname, '..', 'app', 'index.html');
+let browser;
+test.before(async () => { browser = await chromium.launch(); });
+test.after(async () => { await browser?.close(); });
+
+// A fresh page; fails the test on any page error.
+async function open(t, init) {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  if (init) await page.addInitScript(init.fn, init.arg);
+  await page.goto(URL);
+  t.after(async () => { await ctx.close(); assert.deepEqual(errors, [], 'page errors'); });
+  return page;
+}
+
+test('starts with an empty office', async (t) => {
+  const page = await open(t);
+  await page.locator('#emptyOffice').waitFor();
+  assert.equal(await page.locator('#emptyOffice [data-act=scan]').count(), 0, 'no desktop button in the browser');
+  assert.match(await page.locator('#counts').textContent(), /0 rooms · 0 bots/);
+  const tools = await page.locator('#worksWith').textContent();
+  for (const t of ['ChatGPT', 'Claude', 'Gemini', 'Claude Code', 'Codex', 'Grok', 'Perplexity', 'Copilot', 'any link']) assert.match(tools, new RegExp(t));
+});
+
+test('the demo office loads and filters work', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  assert.equal(await page.locator('#list .chip').count(), 12);
+  await page.click('#f-wait');
+  assert.equal(await page.locator('#list .chip').count(), 3);
+  await page.click('#f-all');
+  // Filter by AI tool: the demo has five ChatGPT bots.
+  const chatgpt = page.locator('#types button[data-t="ChatGPT"]');
+  assert.match(await chatgpt.textContent(), /ChatGPT 5/);
+  await chatgpt.click();
+  assert.equal(await page.locator('#list .chip').count(), 5);
+  assert.equal(await page.locator('#list .chip', { hasText: 'Gemini' }).count(), 0);
+  await chatgpt.click();
+  assert.equal(await page.locator('#list .chip').count(), 12);
+  await page.click('#room-ra');
+  assert.equal(await page.locator('#room-ra').getAttribute('aria-pressed'), 'true');
+});
+
+test('add a room, then a bot whose type comes from its link', async (t) => {
+  const page = await open(t);
+  await page.click('#addRoom');
+  await page.fill('#rnName', 'Research');
+  await page.click('#dlgForm button[type=submit]');
+  await page.click('#addBot');
+  await page.fill('#nLink', 'https://gemini.google.com/app/abc');
+  assert.match(await page.locator('#nDetect').textContent(), /Gemini/);
+  await page.fill('#nName', '<b>Market scan</b>');
+  await page.click('#dlgForm button[type=submit]');
+  const card = page.locator('#card');
+  assert.match(await card.textContent(), /<b>Market scan<\/b>/, 'names are shown as text, never as HTML');
+  assert.match(await card.textContent(), /Research/);
+  assert.match(await card.textContent(), /Gemini/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')).bots.length), 1, 'saved');
+});
+
+test('the chat applies what the model sends back', async (t) => {
+  const page = await open(t, {
+    fn: () => { if (!localStorage.getItem('cubicle.v1')) localStorage.setItem('cubicle.v1', JSON.stringify({ settings: { provider: 'anthropic', models: {}, keys: { anthropic: 'test-key' } } })); },
+  });
+  let sent;
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    sent = route.request();
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'Added Studio.', actions: [{ type: 'add_room', name: 'Studio', theme: 'studio' }] }) }] }) });
+  });
+  await page.click('#tab-chat');
+  await page.fill('#chatInput', 'Add a room called Studio');
+  await page.press('#chatInput', 'Enter');
+  await page.locator('#nav button', { hasText: 'Studio' }).waitFor();
+  assert.equal(sent.headers()['x-api-key'], 'test-key', 'the key goes only to its provider');
+  assert.match(await page.locator('#tabbody').textContent(), /Added Studio/);
+});
+
+test('the chat cannot change a status that comes from a session', async (t) => {
+  const page = await open(t, {
+    fn: () => {
+      if (localStorage.getItem('cubicle.v1')) return;
+      localStorage.setItem('cubicle.v1', JSON.stringify({
+        settings: { provider: 'anthropic', models: {}, keys: { anthropic: 'test-key' } },
+        rooms: [{ id: 'r1', name: 'shop', color: '#3a7bd5', theme: 'factory' }],
+        bots: [
+          { id: 'b1', room: 'r1', name: 'From session', status: 'work', session: 's1', kind: 'Claude Code', link: '', updated: new Date().toISOString(), look: {} },
+          { id: 'b2', room: 'r1', name: 'From link', status: 'work', link: 'https://chatgpt.com/c/x', updated: new Date().toISOString(), look: {} },
+        ],
+      }));
+    },
+  });
+  let prompt = '';
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    prompt = route.request().postData();
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'Done.', actions: [
+        { type: 'update_bot', id: 'b1', changes: { status: 'done', note: 'checked' } },
+        { type: 'update_bot', id: 'b2', changes: { status: 'done' } },
+      ] }) }] }) });
+  });
+  await page.click('#tab-chat');
+  await page.fill('#chatInput', 'Mark everything done');
+  await page.press('#chatInput', 'Enter');
+  await page.locator('#tabbody', { hasText: 'Done.' }).waitFor();
+  const bots = await page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')).bots);
+  assert.equal(bots[0].status, 'work', 'the session decides this one');
+  assert.equal(bots[0].note, 'checked', 'other changes still apply');
+  assert.equal(bots[1].status, 'done', 'a link bot can still be set by hand');
+  assert.match(prompt, /autoStatus/);
+});
+
+test('desktop: build the office from local sessions', async (t) => {
+  const now = Date.now();
+  const sessions = [
+    { tool: 'Claude Code', id: 's1', title: 'Fix the checkout', cwd: '/w/shop', project: 'shop', updated_ms: now - 6e4, status: 'work', resume: 'claude --resume s1' },
+    { tool: 'Claude Code', id: 's2', title: 'Add coupons', cwd: '/w/shop', project: 'shop', updated_ms: now - 9e6, status: 'done', resume: 'claude --resume s2' },
+    { tool: 'Codex', id: 's3', title: 'Release notes', cwd: '/w/blog', project: 'blog', updated_ms: now - 5e6, status: 'done', resume: 'codex resume s3' },
+  ];
+  const page = await open(t, {
+    fn: (list) => { window.__TAURI__ = { core: { invoke: async (cmd) => { window.__calls = (window.__calls || []).concat(cmd); return cmd === 'local_sessions' ? list : null; } } }; },
+    arg: sessions,
+  });
+  await page.click('#emptyOffice [data-act=scan]');
+  const items = page.locator('#dlgForm .plan li');
+  assert.equal(await items.count(), 2);
+  assert.match(await items.nth(0).textContent(), /shop.*2 of 2 sessions/s);
+  await items.nth(1).locator('input').uncheck();
+  await page.click('#dlgForm button[type=submit]');
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 2 bots/);
+  assert.equal(await page.locator('#nav button', { hasText: 'shop' }).count(), 1);
+  await page.click('#list .chip >> nth=0');
+  assert.match(await page.locator('#card').textContent(), /Fix the checkout.*Copy resume command/s);
+  assert.match(await page.locator('#card').textContent(), /Claude Code/);
+  // The status comes from the session file: no picker for these bots.
+  await page.click('#tab-bot');
+  assert.match(await page.locator('#bAuto').textContent(), /Working.*updates by itself/s);
+  assert.equal(await page.locator('#bStatus').count(), 0);
+  // A second scan offers only what is not in the office yet.
+  await page.click('#tab-settings');
+  await page.click('#tabbody [data-act=scan]');
+  assert.equal(await page.locator('#dlgForm .plan li').count(), 1);
+  assert.match(await page.locator('#dlgForm .plan li').textContent(), /blog/);
+});
+
+test('dark mode: panels and dialogs are solid, not see-through', async () => {
+  const ctx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(URL);
+  await page.click('#addRoom');
+  const bg = (sel) => page.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
+  const dialog = await bg('#dlg'), panel = await bg('.panel'), body = await bg('body');
+  await ctx.close();
+  assert.equal(dialog, 'rgb(36, 34, 47)');
+  assert.equal(panel, 'rgb(36, 34, 47)');
+  assert.equal(body, 'rgb(23, 22, 31)');
+});
+
+test('phone layout has no sideways scrolling', async () => {
+  const { devices } = require('playwright');
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  await page.goto(URL);
+  await page.click('#emptyOffice [data-act=demo]');
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await ctx.close();
+  assert.ok(over <= 1, `page is ${over}px wider than the screen`);
+});
+
+test('landing page: live office, GitHub button, downloads', async (t) => {
+  require('node:child_process').execFileSync('node', [path.join(__dirname, '..', 'scripts', 'build-site.js')]);
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  t.after(() => ctx.close());
+  await page.goto('file://' + path.join(__dirname, '..', '_site', 'index.html'));
+  assert.equal(await page.locator('#demo .bot').count(), 8, 'the hero office is drawn by the app\'s own code');
+  assert.match(await page.getAttribute('header a.gh', 'href'), /github\.com\/ShakedBraimok\/cucbile$/);
+  assert.equal(await page.locator('#download .card').count(), 4);
+  await page.click('#shuffle');
+  assert.ok((await page.locator('#makerChar path').count()) > 0, 'the character maker draws');
+  assert.deepEqual(errors, []);
+});

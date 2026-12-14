@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubicle: every AI chat you have, in one office</title>
+<meta name="description" content="Cubicle is a free, open-source office for all your AI chats. Each project is a room, each conversation is a character, and you see at a glance which one needs you. Works with ChatGPT, Claude, Gemini, Claude Code, Codex and more.">
+<meta property="og:title" content="Cubicle: every AI chat you have, in one office">
+<meta property="og:description" content="A room for each project, a character for each conversation, and a clear sign when one needs you. Free and open source.">
+<meta property="og:image" content="https://shakedbraimok.github.io/cucbile/img/social-preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&family=Silkscreen&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="bar">
+    <a class="brand" href="#"><img src="logo.svg" alt="" width="34" height="34"> Cubicle</a>
+    <nav class="links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="actions">
+      <a class="gh" href="https://github.com/ShakedBraimok/cucbile" aria-label="Cubicle on GitHub">
+        <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn primary small" href="#download">Download</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Hero: a live office -->
+  <section class="hero">
+    <p class="kicker reveal"><span class="dot live"></span> Free · open source · for every AI</p>
+    <h1 class="reveal">Every AI chat you have,<br><span class="hl">in one office.</span></h1>
+    <p class="lead reveal">A room for each project, a character for each conversation, and a clear sign when one needs you. For ChatGPT, Claude, Gemini, Claude Code, Codex and every other AI you use.</p>
+    <div class="cta reveal" id="cta">
+      <a class="btn primary" href="#download" id="ctaMain">Download</a>
+      <a class="btn" href="app/">Try it in your browser</a>
+    </div>
+    <p class="small reveal" id="ctaNote">macOS, Windows and Linux. No account, nothing to set up.</p>
+
+    <div class="stage reveal">
+      <div class="window">
+        <div class="wbar"><span></span><span></span><span></span><b>My office</b><em id="demoCounts">2 need you · 3 working</em></div>
+        <svg id="demo" class="office" viewBox="-420 -150 840 560" role="img" aria-label="A live Cubicle office: three project rooms whose characters change status"></svg>
+        <div class="toasts" id="toasts" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. What is it, in one sentence -->
+  <section class="what">
+    <p class="eyebrow reveal">What is Cubicle?</p>
+    <p class="sentence reveal">A room <span class="chip room"><i style="--c:#3a7bd5"></i><i style="--c:#f2a33a"></i><i style="--c:#e2574f"></i></span> for every project, a character <span class="chip chars" id="sentenceChars"></span> for every AI chat, and a sign <span class="chip signs"><b class="st wait">!</b><b class="st work">···</b><b class="st done">z</b></span> when one needs you.</p>
+  </section>
+
+  <!-- 3. Before and after -->
+  <section class="familiar">
+    <h2 class="reveal">Sound familiar?</h2>
+    <div class="ba">
+      <div class="before reveal">
+        <div class="tabs" aria-hidden="true">
+          <span>ChatGPT · New chat</span><span>Claude · Untitled</span><span>Gemini</span><span>ChatGPT · Pricing ideas</span><span>Claude · Refactor plan</span><span>Perplexity · CI tools</span><span>ChatGPT · New chat</span><span>Terminal · claude</span><span>Terminal · codex</span><span>Claude · Kyoto day plan</span><span>Gemini · Roadmap</span><span>ChatGPT · New chat</span>
+        </div>
+        <ul class="bubbles">
+          <li>Which tab was the pricing chat?</li>
+          <li>Did Claude Code finish the refactor, or is it waiting for me?</li>
+          <li>I never answered Gemini yesterday.</li>
+          <li>Where did I ask about the Kyoto plan?</li>
+        </ul>
+      </div>
+      <div class="after reveal">
+        <p class="with">With <img src="logo.svg" alt="" width="40" height="40"> <b>Cubicle</b></p>
+        <ul class="rows" id="afterRows"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Works with: two moving rows -->
+  <section class="works" aria-labelledby="worksTitle">
+    <h2 id="worksTitle" class="reveal">Works with the AI you already use.</h2>
+    <p class="lead center reveal">Paste a chat link and Cubicle knows which AI it is. Each one gets its own colour and emblem.</p>
+    <div class="marquee" aria-hidden="true"><div class="track" id="m1"></div></div>
+    <div class="marquee rev" aria-hidden="true"><div class="track" id="m2"></div></div>
+    <p class="sr">ChatGPT, Claude, Claude Code, Gemini, Codex, Grok, Perplexity, Copilot, and any other chat link.</p>
+  </section>
+
+  <!-- 5. Night: the office keeps watch -->
+  <section class="night-wrap">
+    <div class="night">
+      <h2 class="reveal">Step away.<br><span class="hl">Your office keeps watch.</span></h2>
+      <div class="clock" id="clock" aria-hidden="true">09:00</div>
+      <div class="feed" id="feed" aria-live="polite"></div>
+      <p class="small dim reveal">In the desktop app, characters from Claude Code and Codex update by themselves. When one needs you, you see it.</p>
+    </div>
+  </section>
+
+  <!-- 6. How it works -->
+  <section id="how" class="how">
+    <div class="how-title">
+      <p class="eyebrow reveal">How it works</p>
+      <h2 class="reveal">Three steps.<br>No setup.</h2>
+      <a class="btn reveal" href="app/">Try it now</a>
+    </div>
+    <ol class="steps">
+      <li class="reveal"><div class="num">1</div><div><h3>Make a room for each project</h3><p>A product, a trip, a client. Pick a colour and a style: factory, classroom, studio or lounge.</p></div></li>
+      <li class="reveal"><div class="num">2</div><div><h3>Add your chats</h3><p>Paste a link from any AI, or let the desktop app find your Claude Code and Codex sessions and build the office for you. You see the plan before anything is made.</p></div></li>
+      <li class="reveal"><div class="num">3</div><div><h3>See who needs you</h3><p>Every character shows <b class="pill wait">Needs you</b> <b class="pill work">Working</b> or <b class="pill done">Done</b>. Click one to jump back into that chat.</p></div></li>
+    </ol>
+  </section>
+
+  <!-- 7. Features: tabs that play by themselves -->
+  <section id="features" class="features">
+    <h2 class="center reveal">Everything in one place.</h2>
+    <div class="ftabs reveal" role="tablist" aria-label="Features">
+      <button role="tab" aria-selected="true" aria-controls="fp" data-i="0"><b>Status that updates itself</b><span>Working, needs you, done: read from your sessions.</span><i></i></button>
+      <button role="tab" aria-selected="false" aria-controls="fp" data-i="1"><b>Built from your sessions</b><span>One room per project, shown as a plan first.</span><i></i></button>
+      <button role="tab" aria-selected="false" aria-controls="fp" data-i="2"><b>Change it by asking</b><span>“Make every Gemini bot purple.”</span><i></i></button>
+      <button role="tab" aria-selected="false" aria-controls="fp" data-i="3"><b>Characters you design</b><span>Body, eyes, colour, accessory.</span><i></i></button>
+    </div>
+    <figure class="fpanel reveal" id="fp" role="tabpanel">
+      <img src="img/built-office.png" alt="An office built from local sessions, with each character's status" width="1440" height="980">
+      <img src="img/build-from-sessions.png" alt="The plan Cubicle shows before building rooms from local sessions" width="1440" height="980" loading="lazy">
+      <img src="img/office-chat.png" alt="The office chat adding a bot and restyling characters" width="1440" height="980" loading="lazy">
+      <img src="img/character-editor.png" alt="The character editor" width="1440" height="980" loading="lazy">
+    </figure>
+  </section>
+
+  <!-- 8. Character maker -->
+  <section class="maker">
+    <div class="maker-text">
+      <p class="eyebrow reveal">Make it yours</p>
+      <h2 class="reveal">Not a dashboard.<br>An office you actually like.</h2>
+      <p class="reveal">The office starts empty and every room and character is yours to design. Or describe one in words and the office chat draws it, using your own AI.</p>
+      <div class="row reveal">
+        <button class="btn primary" type="button" id="shuffle">Shuffle</button>
+        <a class="btn" href="app/">Design yours</a>
+      </div>
+    </div>
+    <div class="maker-stage reveal">
+      <svg id="makerChar" viewBox="-30 -58 60 64" aria-label="A Cubicle character" role="img"></svg>
+      <div class="maker-opts" id="makerOpts"></div>
+    </div>
+  </section>
+
+  <!-- 9. Privacy -->
+  <section class="safe-wrap">
+    <div class="safe">
+      <h2 class="reveal">Your chats<br><span class="hl">stay yours.</span></h2>
+      <ul class="safe-list">
+        <li class="reveal"><b>No server</b><span>Your office lives in your browser or the desktop app. There is no account and nothing to sign in to.</span></li>
+        <li class="reveal"><b>Read, never sent</b><span>The desktop app reads session files on your computer to show their status. Nothing is uploaded.</span></li>
+        <li class="reveal"><b>Your key, your AI</b><span>The office chat uses your own API key. It stays on your device and goes only to its own provider.</span></li>
+        <li class="reveal"><b>Open source</b><span>MIT licensed. Read every line on GitHub.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 10. Download -->
+  <section id="download" class="download">
+    <h2 class="center reveal">Download Cubicle.</h2>
+    <p class="lead center reveal">Free for every computer. These links always get the newest version.</p>
+    <div class="cards">
+      <div class="card reveal" data-os="mac">
+        <h3>macOS</h3>
+        <a class="btn primary" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-arm64.dmg">Apple silicon (M1 and later)</a>
+        <a class="btn" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-intel.dmg">Intel</a>
+        <p class="small">First launch: if macOS says the developer cannot be verified, open System Settings › Privacy &amp; Security and click <b>Open Anyway</b>.</p>
+      </div>
+      <div class="card reveal" data-os="windows">
+        <h3>Windows</h3>
+        <a class="btn primary" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe">Installer (.exe)</a>
+        <a class="btn" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64.msi">.msi package</a>
+        <p class="small">If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</p>
+      </div>
+      <div class="card reveal" data-os="linux">
+        <h3>Linux</h3>
+        <a class="btn primary" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.AppImage">AppImage (any distribution)</a>
+        <div class="row">
+          <a class="btn" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb">.deb</a>
+          <a class="btn" href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm">.rpm</a>
+        </div>
+        <p class="small">On ARM: <a href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage">AppImage</a>, <a href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb">.deb</a>, <a href="https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm">.rpm</a></p>
+      </div>
+      <div class="card reveal" data-os="web">
+        <h3>In your browser</h3>
+        <a class="btn primary" href="app/">Open Cubicle</a>
+        <p class="small">Saved in your browser. Finding local sessions and automatic status need the desktop app.</p>
+      </div>
+    </div>
+    <p class="small center">Release notes and older versions are on <a href="https://github.com/ShakedBraimok/cucbile/releases">GitHub Releases</a>.</p>
+  </section>
+
+  <!-- 11. FAQ -->
+  <section id="faq" class="faq">
+    <h2 class="reveal">Before<br>you ask.</h2>
+    <div class="qs">
+      <details class="reveal" open><summary>Is Cubicle free?</summary><p>Yes. It is open source under the MIT license, with no account, no subscription and no server.</p></details>
+      <details class="reveal"><summary>Which AI tools does it work with?</summary><p>Any chat you can link to: ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot and more. Cubicle recognises the tool from the link. The desktop app also finds your Claude Code and Codex sessions by itself.</p></details>
+      <details class="reveal"><summary>How does it know a chat needs me?</summary><p>For Claude Code and Codex, the desktop app reads the end of each session file on your computer every few seconds. If the agent is still writing or running a tool, the character is Working. If it asked you a question or waits for your approval, it is Needs you. When the turn is over, it is Done.</p></details>
+      <details class="reveal"><summary>Does it read my ChatGPT or Claude web chats?</summary><p>No. Web chats are links you add, and you set their status yourself for now. Following them automatically, with a browser extension, is <a href="https://github.com/ShakedBraimok/cucbile/issues/6">on the list</a>.</p></details>
+      <details class="reveal"><summary>Do I need an API key?</summary><p>Only for the office chat, which changes the office when you ask it to. It uses your own key with the AI you choose. Everything else works without one.</p></details>
+      <details class="reveal"><summary>Where is my office saved?</summary><p>On your device: in your browser, or in the desktop app. Use Settings › Backup to copy it to another computer.</p></details>
+      <details class="reveal"><summary>Why does my Mac warn me when I open it?</summary><p>The app is not signed with an Apple Developer ID yet. Open System Settings › Privacy &amp; Security and click Open Anyway once; after that it opens normally.</p></details>
+    </div>
+  </section>
+
+  <!-- 12. Last call -->
+  <section class="last-wrap">
+    <div class="last">
+      <div class="moon" aria-hidden="true"><svg id="lastChar" viewBox="-24 -50 48 56"></svg></div>
+      <h2 class="reveal">Your office is waiting.</h2>
+      <div class="cta center reveal">
+        <a class="btn primary" href="#download">Download Cubicle</a>
+        <a class="btn ghost" href="app/">Try it in your browser</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="fcol brandcol">
+    <a class="brand" href="#"><img src="logo.svg" alt="" width="30" height="30"> Cubicle</a>
+    <p class="small">Every AI chat you have, in one office.</p>
+  </div>
+  <div class="fcol"><b>Product</b><a href="#download">Download</a><a href="app/">Web version</a><a href="https://github.com/ShakedBraimok/cucbile/blob/main/CHANGELOG.md">What's new</a></div>
+  <div class="fcol"><b>Project</b><a href="https://github.com/ShakedBraimok/cucbile">GitHub</a><a href="https://github.com/ShakedBraimok/cucbile/issues">Ideas and bugs</a><a href="https://github.com/ShakedBraimok/cucbile/blob/main/CONTRIBUTING.md">Contributing</a></div>
+  <div class="fcol"><b>Trust</b><a href="https://github.com/ShakedBraimok/cucbile/blob/main/SECURITY.md">Security</a><a href="https://github.com/ShakedBraimok/cucbile/blob/main/LICENSE">MIT license</a></div>
+</footer>
+
+<!-- A character that peeks in after a while -->
+<aside class="peek" id="peek" hidden>
+  <button type="button" class="peek-x" aria-label="Close">×</button>
+  <a href="app/" class="peek-bubble">Psst. Want to try it right here, in your browser?</a>
+  <svg viewBox="-20 -44 40 46" aria-hidden="true" id="peekChar"></svg>
+</aside>
+
+<script src="app/office.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

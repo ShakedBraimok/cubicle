@@ -1,0 +1,146 @@
+// Unit tests for the pure parts of the app: run with `npm test`.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Load the browser scripts into one sandbox, as the page does.
+function load() {
+  const ctx = { window: {}, console };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  for (const f of ['office.js', 'llm.js', 'plan.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), ctx, { filename: f });
+  }
+  return ctx.window.OA;
+}
+const OA = load();
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+const S = (id, project, title, mins, status = 'done', tool = 'Claude Code') => ({
+  tool, id, title, project, cwd: '/w/' + project, updated_ms: Date.now() - mins * 60000, status, resume: 'claude --resume ' + id,
+});
+
+test('esc escapes everything that could break HTML or SVG', () => {
+  assert.equal(OA.esc(`<a href="x" onclick='y'>&</a>`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
+  assert.equal(OA.esc(undefined), '');
+});
+
+test('parseReply reads JSON, even when wrapped in prose', () => {
+  assert.deepEqual(plain(OA.parseReply('Sure! {"reply":"ok","actions":[{"type":"add_room","name":"X"}]} thanks')),
+    { reply: 'ok', actions: [{ type: 'add_room', name: 'X' }] });
+  assert.deepEqual(plain(OA.parseReply('just text')), { reply: 'just text', actions: [] });
+  assert.deepEqual(plain(OA.parseReply('{broken')), { reply: '{broken', actions: [] });
+  assert.deepEqual(plain(OA.parseReply('{"reply":"x","actions":"nope"}')), { reply: 'x', actions: [] });
+});
+
+test('the system prompt carries the office', () => {
+  const p = OA.systemPrompt({ office: 'HQ', rooms: [{ id: 'r1', name: 'Research', color: '#000', theme: 'lounge' }], bots: [], types: {} });
+  assert.match(p, /Research/);
+  assert.match(p, /add_bot/);
+});
+
+test('every provider has a label, a default model and a call', () => {
+  for (const [k, p] of Object.entries(OA.PROVIDERS)) {
+    assert.ok(p.label && p.model && typeof p.call === 'function', k);
+  }
+});
+
+test('buildPlan groups by project, biggest first, newest sessions kept', () => {
+  const sessions = [S('a', 'shop', 'A', 5), S('b', 'shop', 'B', 1), S('c', 'shop', 'C', 9), S('d', 'blog', 'D', 2)];
+  const plan = OA.buildPlan(sessions, { rooms: [], bots: [] }, 2);
+  assert.deepEqual(plain(plan.rooms.map((r) => [r.name, r.total, r.sessions.map((s) => s.id)])), [['shop', 3, ['b', 'a']], ['blog', 1, ['d']]]);
+});
+
+test('buildPlan skips sessions already in the office and reuses rooms by name', () => {
+  const state = { rooms: [{ id: 'r9', name: 'Shop' }], bots: [{ id: 'x', session: 'a' }] };
+  const plan = OA.buildPlan([S('a', 'shop', 'A', 5), S('b', 'shop', 'B', 1), { bad: true }, null], state, 6);
+  assert.equal(plan.rooms.length, 1);
+  assert.equal(plan.rooms[0].existing, 'r9');
+  assert.equal(plan.rooms[0].name, 'Shop');
+  assert.deepEqual(plain(plan.rooms[0].sessions.map((s) => s.id)), ['b']);
+});
+
+test('planActions only builds ticked rooms and keeps session details', () => {
+  const plan = OA.buildPlan([S('a', 'shop', 'Fix cart', 5, 'work'), S('d', 'blog', 'D', 2, 'done', 'Codex')], { rooms: [], bots: [] }, 6);
+  const acts = OA.planActions(plan, new Set(['shop']), { rooms: [] });
+  assert.equal(acts.length, 2);
+  assert.equal(acts[0].type, 'add_room');
+  assert.equal(acts[0].name, 'shop');
+  assert.equal(acts[1].type, 'add_bot');
+  assert.equal(acts[1].room, acts[0].id);
+  assert.equal(acts[1].kind, 'Claude Code');
+  assert.equal(acts[1].session, 'a');
+  assert.equal(acts[1].status, 'work');
+  assert.equal(acts[1].resume, 'claude --resume a');
+  assert.equal(OA.planActions(OA.buildPlan([S('w', 'x', 'W', 1, 'wait')], { rooms: [], bots: [] }, 6), new Set(['x']), { rooms: [] })[1].status, 'wait');
+  // The same session always gets the same look.
+  assert.deepEqual(plain(acts[1].look), plain(OA.planActions(plan, new Set(['shop']), { rooms: [] })[1].look));
+});
+
+test('refreshFromSessions takes status and time from the session', () => {
+  const state = { bots: [
+    { id: '1', session: 'a', status: 'work', updated: '' },
+    { id: '2', session: 'b', status: 'done', updated: '' },
+    { id: '3', session: 'c', status: 'wait', updated: '' },
+    { id: '4', status: 'work', updated: '' },
+  ] };
+  const a = S('a', 'p', 'A', 60, 'done');
+  const n = OA.refreshFromSessions(state, [a, S('b', 'p', 'B', 60, 'wait'), S('c', 'p', 'C', 1, 'work')]);
+  assert.equal(n, 3);
+  assert.equal(state.bots[0].status, 'done', 'the turn ended');
+  assert.equal(state.bots[1].status, 'wait', 'the chat asks the user something');
+  assert.equal(state.bots[2].status, 'work', 'the user answered and the model is on it');
+  assert.equal(state.bots[3].status, 'work', 'bots without a session are left alone');
+  assert.equal(OA.refreshFromSessions(state, [a]), 0, 'nothing new, nothing changed');
+  OA.refreshFromSessions(state, [{ ...a, status: 'odd' }]);
+  assert.equal(state.bots[0].status, 'done', 'unknown values fall back to done');
+});
+
+test('characters render as SVG for every shape, eye and accessory', () => {
+  for (const shape of Object.keys(OA.SHAPES)) for (const eyes of Object.keys(OA.EYES)) for (const acc of Object.keys(OA.ACCS)) {
+    const out = OA.character({ shape, eyes, acc, color: '#123456' }, false, null);
+    assert.match(out, /<(path|circle|rect|ellipse)/);
+    assert.doesNotMatch(out, /undefined|NaN/);
+  }
+});
+
+test('an image emblem only accepts data: images', () => {
+  const ok = OA.character({}, false, { type: 'image', src: 'data:image/png;base64,AAAA' });
+  const bad = OA.character({}, false, { type: 'image', src: 'javascript:alert(1)' });
+  assert.match(ok, /data:image\/png/);
+  assert.doesNotMatch(bad, /javascript:/);
+});
+
+// The Mac app renders with the system's Safari engine, which can be years old (macOS 12+ ships
+// Safari 15.4 or later). These features are missing there and make colours or layout silently vanish.
+test('app code avoids web features older Safari lacks', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
+  const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [re, what] of [[/light-dark\(/, 'light-dark() (Safari 17.5)'], [/color-mix\(/, 'color-mix() (Safari 16.2)'],
+    [/:has\(/, ':has() (Safari 15.4 lacks it)'], [/@container/, 'container queries (Safari 16)'], [/text-wrap/, 'text-wrap (Safari 17.4)']]) {
+    assert.doesNotMatch(css, re, 'style.css uses ' + what);
+  }
+  const js = ['office.js', 'llm.js', 'plan.js', 'app.js'].map(read).join('\n');
+  for (const [re, what] of [[/\.at\(/, 'Array.at'], [/structuredClone/, 'structuredClone'], [/\.toSorted\(|\.findLast\(/, 'ES2023 array methods'], [/\?\?=|\|\|=|&&=/, 'logical assignment']]) {
+    assert.doesNotMatch(js, re, 'app code uses ' + what);
+  }
+});
+
+// Download links point at releases/latest/download/<name>; each name must be made by the release.
+test('every download link has a fixed-name copy in the release', () => {
+  const root = path.join(__dirname, '..');
+  const made = new Set([...fs.readFileSync(path.join(root, 'scripts', 'fixed-names.sh'), 'utf8').matchAll(/^copy '[^']+'\s+(\S+)/gm)].map((m) => m[1]));
+  const pages = ['README.md', 'site/index.html', '.github/workflows/release.yml'].filter((f) => fs.existsSync(path.join(root, f)));
+  let links = 0;
+  for (const f of pages) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const [, name] of text.matchAll(/releases\/latest\/download\/([\w.-]+)/g)) {
+      links++;
+      assert.ok(made.has(name), `${f} links to ${name}, which scripts/fixed-names.sh does not make`);
+    }
+    for (const [, name] of text.matchAll(/`(Cubicle-[\w.-]+)`/g)) assert.ok(made.has(name), `${f} names ${name}, which scripts/fixed-names.sh does not make`);
+  }
+  assert.ok(links >= 8, 'README has the download table');
+});
