@@ -10,6 +10,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 - **Windows** installer.
 - **Works with** row on the empty office, and a filter by AI tool (with counts) above the bot list, to show that Cubicle is for every AI chat.
+- **Automatic status** for bots built from your sessions: Cubicle reads the end of each session file and shows Working while the model or a tool runs, Needs you when it asks a question, waits for a tool approval or ends its turn with a question, and Done when the turn is over. It refreshes every 15 seconds and re-reads only files that changed. The status picker is gone from New bot; chats added by link keep a manual status in the Bot tab until they can be followed.
 - The Mac app is ad-hoc signed, and the release workflow signs and notarizes it once Apple Developer secrets are set ([guide](docs/MAC_SIGNING.md)).
 
 ### Fixed
@@ -21,6 +22,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 ### Changed
 
 - The desktop app id is now `dev.cubicle.desktop` (it ended in `.app`, which clashes with macOS bundles). An office made in 0.1.0's desktop app does not carry over: copy it first with Settings › Backup › Copy JSON, then Import it.
+- README screenshots have new file names, so GitHub no longer shows old cached copies.
 - Clearer steps for opening the unsigned Mac app on macOS 15 and later (Privacy & Security › Open Anyway).
 
 ## [0.1.0] - 2026-12-14

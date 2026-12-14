@@ -15,7 +15,7 @@ Other agent offices only watch coding agents in your terminal. Cubicle shows *ev
 
 No integrations to set up and no server: it works with links, so it supports every AI tool from day one, and your data stays on your machine.
 
-![The office with the chat panel](docs/screenshots/1-office-chat.png)
+![The office with the chat panel](docs/screenshots/office-chat.png)
 
 - **Works with every LLM from day one:** it works with links, so it needs no integrations.
 - **No server:** static files. Open `app/index.html`, or host it anywhere for free.
@@ -26,9 +26,9 @@ No integrations to set up and no server: it works with links, so it supports eve
 
 | | | |
 |---|---|
-| ![Character editor](docs/screenshots/2-character-editor.png) | ![Bot types](docs/screenshots/3-bot-types.png) |
-| ![An empty office, ready to design](docs/screenshots/0-empty-office.png) | ![Adding a bot from a link](docs/screenshots/4-add-bot.png) |
-| ![Desktop: the plan built from local sessions](docs/screenshots/6-build-from-sessions.png) | ![Desktop: the office built from the plan](docs/screenshots/7-built-office.png) |
+| ![Character editor](docs/screenshots/character-editor.png) | ![Bot types](docs/screenshots/bot-types.png) |
+| ![An empty office, ready to design](docs/screenshots/empty-office.png) | ![Adding a bot from a link](docs/screenshots/add-bot.png) |
+| ![Desktop: the plan built from local sessions](docs/screenshots/build-from-sessions.png) | ![Desktop: the office built from the plan](docs/screenshots/built-office.png) |
 
 ## Download
 

@@ -74,22 +74,27 @@ test('planActions only builds ticked rooms and keeps session details', () => {
   assert.equal(acts[1].session, 'a');
   assert.equal(acts[1].status, 'work');
   assert.equal(acts[1].resume, 'claude --resume a');
+  assert.equal(OA.planActions(OA.buildPlan([S('w', 'x', 'W', 1, 'wait')], { rooms: [], bots: [] }, 6), new Set(['x']), { rooms: [] })[1].status, 'wait');
   // The same session always gets the same look.
   assert.deepEqual(plain(acts[1].look), plain(OA.planActions(plan, new Set(['shop']), { rooms: [] })[1].look));
 });
 
-test('refreshFromSessions updates status and time, keeps what the user set', () => {
+test('refreshFromSessions takes status and time from the session', () => {
   const state = { bots: [
     { id: '1', session: 'a', status: 'work', updated: '' },
-    { id: '2', session: 'b', status: 'wait', updated: '' },
-    { id: '3', status: 'work', updated: '' },
+    { id: '2', session: 'b', status: 'done', updated: '' },
+    { id: '3', session: 'c', status: 'wait', updated: '' },
+    { id: '4', status: 'work', updated: '' },
   ] };
-  const n = OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done'), S('b', 'p', 'B', 60, 'done')]);
-  assert.equal(n, 2);
-  assert.equal(state.bots[0].status, 'done');
-  assert.equal(state.bots[1].status, 'wait', 'a status the user chose is kept');
-  assert.equal(state.bots[2].status, 'work', 'bots without a session are left alone');
+  const n = OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done'), S('b', 'p', 'B', 60, 'wait'), S('c', 'p', 'C', 1, 'work')]);
+  assert.equal(n, 3);
+  assert.equal(state.bots[0].status, 'done', 'the turn ended');
+  assert.equal(state.bots[1].status, 'wait', 'the chat asks the user something');
+  assert.equal(state.bots[2].status, 'work', 'the user answered and the model is on it');
+  assert.equal(state.bots[3].status, 'work', 'bots without a session are left alone');
   assert.equal(OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done')]), 0);
+  OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'odd')]);
+  assert.equal(state.bots[0].status, 'done', 'unknown values fall back to done');
 });
 
 test('characters render as SVG for every shape, eye and accessory', () => {

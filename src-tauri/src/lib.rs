@@ -3,22 +3,33 @@
 //! The window shows the same static app as the web version (`app/`). The one
 //! thing the desktop adds is `local_sessions`: it reads the session files that
 //! Claude Code (~/.claude/projects) and Codex (~/.codex/sessions) keep on disk,
-//! so the app can propose rooms and bots before the office is built.
-//! Nothing is sent anywhere: the files are only read and summarised.
+//! so the app can propose rooms and bots before the office is built, and it
+//! works out each session's status from the end of its file: running, waiting
+//! for the user, or done. Nothing is sent anywhere: the files are only read.
 
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// How many session files of each tool are read, newest first.
 const MAX_FILES: usize = 400;
 /// How many lines of one file are read to find its title and project.
 const MAX_LINES: usize = 400;
-/// A session touched within this many seconds counts as working.
-const ACTIVE_SECS: u64 = 300;
+/// How much of the end of a file is read to find its current state.
+const TAIL_BYTES: u64 = 64 * 1024;
+const TAIL_MAX: u64 = 1024 * 1024;
+/// A turn still in progress and touched within this long counts as working.
+const WORKING_MS: u64 = 10 * 60 * 1000;
+/// A turn left in progress longer than WORKING_MS but less than this is most
+/// likely waiting for an approval; older than this it was abandoned.
+const STALLED_MS: u64 = 24 * 60 * 60 * 1000;
+/// A finished turn that ends with a question waits for an answer this long.
+const QUESTION_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct LocalSession {
@@ -32,7 +43,8 @@ pub struct LocalSession {
     pub project: String,
     /// Last change of the session file, in milliseconds since 1970.
     pub updated_ms: u64,
-    /// "work" when touched in the last few minutes, otherwise "done".
+    /// "work" (running now), "wait" (needs the user: a question or an
+    /// approval) or "done", worked out from the end of the session file.
     pub status: String,
     /// Command that reopens the session in a terminal.
     pub resume: String,
@@ -140,13 +152,201 @@ fn usable(s: &str) -> bool {
         && !t.starts_with("# CLAUDE.md")
 }
 
-fn status_of(updated_ms: u64, now: u64) -> String {
-    if now.saturating_sub(updated_ms) <= ACTIVE_SECS * 1000 {
-        "work"
-    } else {
-        "done"
+/// Where the last turn of a session stands.
+#[derive(Debug, Clone, PartialEq)]
+enum Turn {
+    /// The model is writing its answer.
+    Thinking,
+    /// A tool is running, or waiting for the user to approve it.
+    Tool,
+    /// The model stopped to ask the user something (a question tool).
+    Asking,
+    /// The model finished; its last words are kept to spot a question.
+    Finished(String),
+    /// The user interrupted it.
+    Aborted,
+    /// Nothing recognisable at the end of the file.
+    Unknown,
+}
+
+fn status_from(turn: Turn, age_ms: u64) -> String {
+    let s = match turn {
+        Turn::Thinking | Turn::Tool if age_ms <= WORKING_MS => "work",
+        Turn::Tool if age_ms <= STALLED_MS => "wait",
+        Turn::Asking if age_ms <= QUESTION_MS => "wait",
+        Turn::Finished(text) if age_ms <= QUESTION_MS && asks(&text) => "wait",
+        Turn::Unknown if age_ms <= 5 * 60 * 1000 => "work",
+        _ => "done",
+    };
+    s.to_string()
+}
+
+/// Does the model's last message end by asking the user something?
+fn asks(text: &str) -> bool {
+    let t = text
+        .trim_end()
+        .trim_end_matches(['*', '_', '`', ')', '"', '\'', ' ']);
+    t.ends_with('?') || t.ends_with('؟')
+}
+
+/// The JSON lines in the last `bytes` of a file, oldest first.
+fn tail(p: &Path, bytes: u64) -> Vec<Value> {
+    let Ok(mut f) = fs::File::open(p) else {
+        return vec![];
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let start = len.saturating_sub(bytes);
+    if f.seek(SeekFrom::Start(start)).is_err() {
+        return vec![];
     }
-    .to_string()
+    let mut buf = Vec::new();
+    if f.read_to_end(&mut buf).is_err() {
+        return vec![];
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let mut lines: Vec<&str> = text.lines().collect();
+    if start > 0 && !lines.is_empty() {
+        lines.remove(0); // cut in the middle
+    }
+    lines
+        .into_iter()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .collect()
+}
+
+/// All text parts of a message, joined.
+fn all_text(content: &Value) -> String {
+    match content {
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter(|p| {
+                matches!(
+                    p.get("type").and_then(Value::as_str),
+                    Some("text" | "output_text")
+                )
+            })
+            .filter_map(|p| p.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
+/// Claude Code: the last entry of the main conversation says where the turn is.
+fn claude_turn(entries: &[Value]) -> Turn {
+    let last = entries.iter().rev().find(|v| {
+        matches!(
+            v.get("type").and_then(Value::as_str),
+            Some("user" | "assistant")
+        ) && v.get("isSidechain").and_then(Value::as_bool) != Some(true)
+    });
+    let Some(v) = last else {
+        return Turn::Unknown;
+    };
+    let content = v.pointer("/message/content").unwrap_or(&Value::Null);
+    if v.get("type").and_then(Value::as_str) == Some("user") {
+        // A new prompt or a tool result: the model has the turn, unless the user stopped it.
+        return if all_text(content).starts_with("[Request interrupted") {
+            Turn::Aborted
+        } else {
+            Turn::Thinking
+        };
+    }
+    let tool = content.as_array().and_then(|parts| {
+        parts
+            .iter()
+            .rev()
+            .find(|p| p.get("type").and_then(Value::as_str) == Some("tool_use"))
+            .and_then(|p| p.get("name").and_then(Value::as_str))
+    });
+    match tool {
+        Some("AskUserQuestion" | "ExitPlanMode") => Turn::Asking,
+        Some(_) => Turn::Tool,
+        None if v.pointer("/message/stop_reason").and_then(Value::as_str) == Some("tool_use") => {
+            Turn::Tool
+        }
+        None => Turn::Finished(all_text(content)),
+    }
+}
+
+/// Codex: turn events and the last agent message say where the turn is.
+fn codex_turn(entries: &[Value]) -> Turn {
+    let mut said = String::new();
+    let mut turn = Turn::Unknown;
+    for v in entries {
+        let payload = v.get("payload").unwrap_or(&Value::Null);
+        let kind = payload.get("type").and_then(Value::as_str).unwrap_or("");
+        match (v.get("type").and_then(Value::as_str), kind) {
+            // Approval requests are not written to the file, so a long-open turn is treated
+            // like a tool waiting for the user.
+            (Some("event_msg"), "turn_started" | "task_started") => turn = Turn::Tool,
+            (Some("event_msg"), "turn_complete" | "task_complete") => {
+                if let Some(m) = payload.get("last_agent_message").and_then(Value::as_str) {
+                    said = m.to_string();
+                }
+                turn = Turn::Finished(said.clone());
+            }
+            (Some("event_msg"), "turn_aborted") => turn = Turn::Aborted,
+            (Some("event_msg"), "agent_message") => {
+                said = payload
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+            }
+            (Some("response_item"), "message")
+                if payload.get("role").and_then(Value::as_str) == Some("assistant") =>
+            {
+                said = all_text(payload.get("content").unwrap_or(&Value::Null));
+            }
+            _ => {}
+        }
+    }
+    turn
+}
+
+/// The end of a file: a small piece first, more only when it holds no turn.
+fn end_of(p: &Path, turn: fn(&[Value]) -> Turn) -> (Vec<Value>, Turn) {
+    let end = tail(p, TAIL_BYTES);
+    let t = turn(&end);
+    let len = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    if t != Turn::Unknown || len <= TAIL_BYTES {
+        return (end, t);
+    }
+    let end = tail(p, TAIL_MAX);
+    let t = turn(&end);
+    (end, t)
+}
+
+type Parsed = Option<(LocalSession, Turn)>;
+type Cache = HashMap<PathBuf, (u64, u64, Parsed)>;
+
+/// Files are parsed again only when they change; the status is worked out fresh each time
+/// because it also depends on how long ago the file changed.
+fn cached(p: &Path, mtime: u64, now: u64, parse: impl Fn(&Path) -> Parsed) -> Option<LocalSession> {
+    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+    let len = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    let cache = CACHE.get_or_init(Default::default);
+    let hit = cache.lock().ok().and_then(|c| {
+        c.get(p)
+            .filter(|(m, l, _)| *m == mtime && *l == len)
+            .map(|(_, _, v)| v.clone())
+    });
+    let parsed = match hit {
+        Some(v) => v,
+        None => {
+            let v = parse(p);
+            if let Ok(mut c) = cache.lock() {
+                c.insert(p.to_path_buf(), (mtime, len, v.clone()));
+            }
+            v
+        }
+    };
+    let (mut s, turn) = parsed?;
+    s.status = status_from(turn, now.saturating_sub(mtime));
+    s.updated_ms = mtime;
+    Some(s)
 }
 
 fn lines(p: &Path) -> impl Iterator<Item = Value> {
@@ -164,47 +364,62 @@ pub fn read_claude_code(root: &Path, now: u64) -> Vec<LocalSession> {
     jsonl_files(root, &mut files, 0);
     newest(files)
         .into_iter()
-        .filter_map(|(p, t)| {
-            let id = p.file_stem()?.to_str()?.to_string();
-            let (mut cwd, mut title, mut summary) = (String::new(), None, None);
-            for v in lines(&p) {
-                if cwd.is_empty() {
-                    if let Some(c) = v.get("cwd").and_then(Value::as_str) {
-                        cwd = c.to_string();
-                    }
-                }
-                match v.get("type").and_then(Value::as_str) {
-                    Some("summary") if summary.is_none() => {
-                        summary = v.get("summary").and_then(Value::as_str).map(str::to_string);
-                    }
-                    Some("user") if title.is_none() => {
-                        if v.get("isSidechain").and_then(Value::as_bool) == Some(true) {
-                            continue;
-                        }
-                        title = v
-                            .pointer("/message/content")
-                            .and_then(text_of)
-                            .filter(|s| usable(s));
-                    }
-                    _ => {}
-                }
-                if title.is_some() && !cwd.is_empty() && summary.is_some() {
-                    break;
-                }
-            }
-            let title = summary.or(title)?;
-            Some(LocalSession {
-                tool: "Claude Code".into(),
-                resume: format!("claude --resume {id}"),
-                project: project_of(&cwd),
-                title: tidy(&title),
-                status: status_of(t, now),
-                updated_ms: t,
-                cwd,
-                id,
-            })
-        })
+        .filter_map(|(p, t)| cached(&p, t, now, parse_claude_code))
         .collect()
+}
+
+fn parse_claude_code(p: &Path) -> Parsed {
+    let id = p.file_stem()?.to_str()?.to_string();
+    let (mut cwd, mut title, mut summary) = (String::new(), None, None);
+    for v in lines(p) {
+        if cwd.is_empty() {
+            if let Some(c) = v.get("cwd").and_then(Value::as_str) {
+                cwd = c.to_string();
+            }
+        }
+        match v.get("type").and_then(Value::as_str) {
+            Some("summary") if summary.is_none() => {
+                summary = v.get("summary").and_then(Value::as_str).map(str::to_string);
+            }
+            Some("user") if title.is_none() => {
+                if v.get("isSidechain").and_then(Value::as_bool) == Some(true) {
+                    continue;
+                }
+                title = v
+                    .pointer("/message/content")
+                    .and_then(text_of)
+                    .filter(|s| usable(s));
+            }
+            _ => {}
+        }
+        if title.is_some() && !cwd.is_empty() && summary.is_some() {
+            break;
+        }
+    }
+    let (end, turn) = end_of(p, claude_turn);
+    // A name given to the session (/rename or the app) beats everything else.
+    let named = end
+        .iter()
+        .rev()
+        .find_map(|v| match v.get("type").and_then(Value::as_str) {
+            Some("custom-title") => v.get("customTitle").and_then(Value::as_str),
+            Some("ai-title") => v.get("aiTitle").and_then(Value::as_str),
+            _ => None,
+        });
+    let title = named.map(str::to_string).or(summary).or(title)?;
+    Some((
+        LocalSession {
+            tool: "Claude Code".into(),
+            resume: format!("claude --resume {id}"),
+            project: project_of(&cwd),
+            title: tidy(&title),
+            status: String::new(),
+            updated_ms: 0,
+            cwd,
+            id,
+        },
+        turn,
+    ))
 }
 
 /// Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl
@@ -213,50 +428,57 @@ pub fn read_codex(root: &Path, now: u64) -> Vec<LocalSession> {
     jsonl_files(root, &mut files, 0);
     newest(files)
         .into_iter()
-        .filter_map(|(p, t)| {
-            let (mut id, mut cwd, mut title) = (String::new(), String::new(), None);
-            for v in lines(&p) {
-                let kind = v.get("type").and_then(Value::as_str).unwrap_or("");
-                let payload = v.get("payload").unwrap_or(&Value::Null);
-                if kind == "session_meta" {
-                    id = payload
-                        .get("id")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .to_string();
-                    cwd = payload
-                        .get("cwd")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .to_string();
-                } else if title.is_none()
-                    && payload.get("type").and_then(Value::as_str) == Some("message")
-                    && payload.get("role").and_then(Value::as_str) == Some("user")
-                {
-                    title = payload
-                        .get("content")
-                        .and_then(text_of)
-                        .filter(|s| usable(s));
-                }
-                if title.is_some() && !id.is_empty() {
-                    break;
-                }
-            }
-            if id.is_empty() {
-                id = p.file_stem()?.to_str()?.to_string();
-            }
-            Some(LocalSession {
-                tool: "Codex".into(),
-                resume: format!("codex resume {id}"),
-                project: project_of(&cwd),
-                title: tidy(&title?),
-                status: status_of(t, now),
-                updated_ms: t,
-                cwd,
-                id,
-            })
-        })
+        .filter_map(|(p, t)| cached(&p, t, now, parse_codex))
         .collect()
+}
+
+fn parse_codex(p: &Path) -> Parsed {
+    let (mut id, mut cwd, mut title) = (String::new(), String::new(), None);
+    for v in lines(p) {
+        let kind = v.get("type").and_then(Value::as_str).unwrap_or("");
+        let payload = v.get("payload").unwrap_or(&Value::Null);
+        if kind == "session_meta" {
+            id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            cwd = payload
+                .get("cwd")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+        } else if title.is_none()
+            && payload.get("type").and_then(Value::as_str) == Some("message")
+            && payload.get("role").and_then(Value::as_str) == Some("user")
+        {
+            title = payload
+                .get("content")
+                .and_then(text_of)
+                .filter(|s| usable(s));
+        }
+        if title.is_some() && !id.is_empty() {
+            break;
+        }
+    }
+    if id.is_empty() {
+        id = p.file_stem()?.to_str()?.to_string();
+    }
+    let title = tidy(&title?);
+    let (_, turn) = end_of(p, codex_turn);
+    Some((
+        LocalSession {
+            tool: "Codex".into(),
+            resume: format!("codex resume {id}"),
+            project: project_of(&cwd),
+            title,
+            status: String::new(),
+            updated_ms: 0,
+            cwd,
+            id,
+        },
+        turn,
+    ))
 }
 
 /// Every local session found on this computer, newest first.
@@ -386,6 +608,133 @@ mod tests {
         assert_eq!(s[0].title, "Plan the launch");
         assert_eq!(s[0].project, "ChatGPT project 6ab8b2");
         assert_eq!(project_of("/w/g-p-notes"), "g-p-notes");
+    }
+
+    fn claude_file(name: &str, lines: &[&str]) -> PathBuf {
+        let root = tmp(name);
+        fs::write(root.join("s.jsonl"), lines.join("\n")).unwrap();
+        root
+    }
+    const PROMPT: &str =
+        r#"{"type":"user","cwd":"/w/app","message":{"role":"user","content":"Ship it"}}"#;
+    const MIN: u64 = 60 * 1000;
+
+    fn claude_status(name: &str, last: &str, age: u64) -> String {
+        let root = claude_file(name, &[PROMPT, last]);
+        read_claude_code(&root, now_ms() + age)[0].status.clone()
+    }
+
+    #[test]
+    fn claude_tool_running_then_waiting_for_approval_then_abandoned() {
+        let bash = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"tool_use","content":[{"type":"tool_use","name":"Bash","input":{}}]}}"#;
+        assert_eq!(claude_status("t1", bash, MIN), "work");
+        assert_eq!(claude_status("t2", bash, 60 * MIN), "wait");
+        assert_eq!(claude_status("t3", bash, 3 * 24 * 60 * MIN), "done");
+    }
+
+    #[test]
+    fn claude_question_tools_and_questions_need_the_user() {
+        let ask = r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"AskUserQuestion","input":{}}]}}"#;
+        assert_eq!(claude_status("q1", ask, MIN), "wait");
+        let question = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"Done. Want me to **deploy it?**"}]}}"#;
+        assert_eq!(claude_status("q2", question, 30 * MIN), "wait");
+        let report = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"All tests pass."}]}}"#;
+        assert_eq!(claude_status("q3", report, MIN), "done");
+    }
+
+    #[test]
+    fn claude_thinking_is_working_until_it_goes_stale() {
+        let result = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#;
+        assert_eq!(claude_status("w1", result, MIN), "work");
+        assert_eq!(claude_status("w2", result, 60 * MIN), "done");
+        let stop = r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#;
+        assert_eq!(claude_status("w3", stop, MIN), "done");
+        // Sub-agent entries do not count.
+        let side = r#"{"type":"assistant","isSidechain":true,"message":{"role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"x"}]}}"#;
+        assert_eq!(claude_status("w4", side, MIN), "work");
+    }
+
+    #[test]
+    fn claude_custom_title_wins() {
+        let root = claude_file(
+            "ct",
+            &[
+                PROMPT,
+                r#"{"type":"custom-title","customTitle":"Release train"}"#,
+            ],
+        );
+        assert_eq!(read_claude_code(&root, now_ms())[0].title, "Release train");
+    }
+
+    #[test]
+    fn codex_turns_give_the_status() {
+        let meta = r#"{"type":"session_meta","payload":{"id":"c","cwd":"/w/x"}}"#;
+        let user = r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Go"}]}}"#;
+        let status = |name: &str, last: &[&str], age: u64| {
+            let root = tmp(name);
+            let mut l = vec![meta, user];
+            l.extend_from_slice(last);
+            fs::write(root.join("r.jsonl"), l.join("\n")).unwrap();
+            read_codex(&root, now_ms() + age)[0].status.clone()
+        };
+        let started = r#"{"type":"event_msg","payload":{"type":"turn_started"}}"#;
+        assert_eq!(status("c1", &[started], MIN), "work");
+        assert_eq!(status("c2", &[started], 60 * MIN), "wait");
+        let asked = r#"{"type":"event_msg","payload":{"type":"turn_complete","last_agent_message":"Should I merge it?"}}"#;
+        assert_eq!(status("c3", &[started, asked], MIN), "wait");
+        let msg = r#"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Merged."}]}}"#;
+        let done = r#"{"type":"event_msg","payload":{"type":"task_complete"}}"#;
+        assert_eq!(status("c4", &[started, msg, done], MIN), "done");
+        let aborted = r#"{"type":"event_msg","payload":{"type":"turn_aborted"}}"#;
+        assert_eq!(status("c5", &[started, aborted], MIN), "done");
+    }
+
+    #[test]
+    fn only_the_end_of_a_big_file_is_read() {
+        let root = tmp("big");
+        let filler = format!(
+            r#"{{"type":"user","cwd":"/w/big","message":{{"content":"{}"}}}}"#,
+            "x".repeat(1000)
+        );
+        let mut l = vec![PROMPT.to_string()];
+        l.extend(std::iter::repeat_n(filler, 400));
+        l.push(r#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Which option?"}]}}"#.to_string());
+        fs::write(root.join("s.jsonl"), l.join("\n")).unwrap();
+        assert_eq!(read_claude_code(&root, now_ms())[0].status, "wait");
+    }
+
+    #[test]
+    fn a_long_tool_run_is_found_past_the_first_piece() {
+        // The last conversation entry sits behind 100KB of progress lines.
+        let root = tmp("deep");
+        let mut l = vec![PROMPT.to_string()];
+        l.push(r#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Ready?"}]}}"#.to_string());
+        let noise = format!(r#"{{"type":"progress","data":"{}"}}"#, "y".repeat(1000));
+        l.extend(std::iter::repeat_n(noise, 100));
+        fs::write(root.join("s.jsonl"), l.join("\n")).unwrap();
+        assert_eq!(read_claude_code(&root, now_ms())[0].status, "wait");
+    }
+
+    #[test]
+    fn a_changed_file_is_read_again() {
+        let root = tmp("change");
+        let f = root.join("s.jsonl");
+        let ask = r#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Which one?"}]}}"#;
+        fs::write(&f, format!("{PROMPT}\n{ask}")).unwrap();
+        let now = now_ms() + 60_000;
+        assert_eq!(read_claude_code(&root, now)[0].status, "wait");
+        let answer = r#"{"type":"user","message":{"content":"The first"}}"#;
+        fs::write(&f, format!("{PROMPT}\n{ask}\n{answer}")).unwrap();
+        assert_eq!(read_claude_code(&root, now)[0].status, "work");
+    }
+
+    /// Prints what Cubicle sees on this computer: cargo test -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn print_my_sessions() {
+        for s in local_sessions() {
+            println!("{:5} {:12} {:20} {}", s.status, s.tool, s.project, s.title);
+        }
     }
 
     #[test]

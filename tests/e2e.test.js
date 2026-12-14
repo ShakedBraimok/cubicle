@@ -107,6 +107,10 @@ test('desktop: build the office from local sessions', async (t) => {
   await page.click('#list .chip >> nth=0');
   assert.match(await page.locator('#card').textContent(), /Fix the checkout.*Copy resume command/s);
   assert.match(await page.locator('#card').textContent(), /Claude Code/);
+  // The status comes from the session file: no picker for these bots.
+  await page.click('#tab-bot');
+  assert.match(await page.locator('#bAuto').textContent(), /Working.*updates by itself/s);
+  assert.equal(await page.locator('#bStatus').count(), 0);
   // A second scan offers only what is not in the office yet.
   await page.click('#tab-settings');
   await page.click('#tabbody [data-act=scan]');

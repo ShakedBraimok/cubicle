@@ -190,7 +190,9 @@
       <label class="f">Name<input type="text" id="bName" value="${esc(b.name)}"></label>
       <label class="f">Chat link<input type="url" id="bLink" value="${esc(b.link || '')}"></label>
       <label class="f">Room<select id="bRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === b.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <div class="f">Status${seg('bStatus', statusMap(), b.status)}</div>
+      ${b.session
+        ? `<div class="f">Status<p class="hint" id="bAuto"><span class="dot" style="background:${OA.STATUS[b.status].c}"></span> ${OA.STATUS[b.status].label}: read from the session on this computer, so it updates by itself.</p></div>`
+        : `<div class="f">Status${seg('bStatus', statusMap(), b.status)}<p class="hint">Chats added by link can't be followed yet, so set this yourself. Bots built from your sessions update by themselves.</p></div>`}
       <label class="f">Note<textarea id="bNote">${esc(b.note || '')}</textarea></label>
       <div class="row"><button class="btn small danger" type="button" data-act="delete">Delete bot</button></div>`;
   }
@@ -273,7 +275,6 @@
       <div class="detect" id="nDetect">Paste a link from ChatGPT, Claude, Gemini or any other tool.</div>
       <label class="f">Name<input type="text" id="nName" placeholder="What is this chat about?"></label>
       <label class="f">Room<select id="nRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === ui.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <div class="f">Status${seg('nStatus', statusMap(), 'wait')}</div>
       <div class="end"><button class="btn primary" type="submit">Add to office</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
     form.dataset.kind = 'bot'; dlg.showModal();
   }
@@ -311,7 +312,7 @@
     $('emptyOffice').querySelector('[data-act=room]').classList.remove('primary');
     // Keep bots that came from local sessions up to date.
     const refresh = async () => { try { if (OA.refreshFromSessions(state, await invoke('local_sessions'))) { save(); render(); } } catch (e) { /* ignore */ } };
-    refresh(); setInterval(refresh, 60000);
+    refresh(); setInterval(refresh, 15000);
     // Links open in the user's browser, not inside the app window.
     document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { e.preventDefault(); openLink(a.href); } });
   }
@@ -388,7 +389,7 @@
     if (segEl && btn.dataset.v) {
       const v = btn.dataset.v, id = segEl.id;
       if (id === 'sProvider') s.provider = v;
-      if (b && id === 'bStatus') { b.status = v; b.updated = new Date().toISOString(); }
+      if (b && id === 'bStatus' && !b.session) { b.status = v; b.updated = new Date().toISOString(); }
       if (b && id === 'lShape') setLook(b, { shape: v });
       if (b && id === 'lEyes') setLook(b, { eyes: v });
       if (b && id === 'lAcc') setLook(b, { acc: v });
@@ -427,7 +428,7 @@
       ui.room = 'all'; ui.sel = null;
     } else if (form.dataset.kind === 'bot') {
       const link = $('nLink').value.trim(), ty = typeOf(link);
-      apply({ type: 'add_bot', link, name: $('nName').value.trim() || (ty !== 'Other' ? ty + ' chat' : 'New bot'), room: $('nRoom').value, status: pick('nStatus') || 'wait' });
+      apply({ type: 'add_bot', link, name: $('nName').value.trim() || (ty !== 'Other' ? ty + ' chat' : 'New bot'), room: $('nRoom').value, status: 'wait' });
       ui.sel = state.bots[state.bots.length - 1].id;
     } else {
       const custom = form.querySelector('#rnColor input[type=color]');

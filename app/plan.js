@@ -55,7 +55,7 @@
       for (const s of r.sessions) {
         const h = hash(s.id);
         actions.push({
-          type: 'add_bot', room, name: s.title || 'Untitled session', status: s.status === 'work' ? 'work' : 'done',
+          type: 'add_bot', room, name: s.title || 'Untitled session', status: statusOf(s),
           kind: s.tool, session: s.id, resume: s.resume || '', note: s.cwd || '',
           updated: new Date(s.updated_ms || Date.now()).toISOString(),
           look: { shape: SHAPES[h % 4], eyes: EYES[(h >> 3) % 4] },
@@ -65,6 +65,9 @@
     return actions;
   };
 
+  /** The session file decides the status: the user never sets it for these bots. */
+  function statusOf(s) { return ['work', 'wait', 'done'].includes(s.status) ? s.status : 'done'; }
+
   /** Bots linked to a local session get its latest status and time. Returns how many changed. */
   OA.refreshFromSessions = function (state, sessions) {
     const byId = new Map((sessions || []).map((s) => [s.id, s]));
@@ -72,7 +75,7 @@
     for (const b of state.bots || []) {
       const s = b.session && byId.get(b.session);
       if (!s) continue;
-      const status = s.status === 'work' ? 'work' : (b.status === 'work' ? 'done' : b.status);
+      const status = statusOf(s);
       const updated = new Date(s.updated_ms).toISOString();
       if (status !== b.status || updated !== b.updated) { b.status = status; b.updated = updated; changed++; }
     }
