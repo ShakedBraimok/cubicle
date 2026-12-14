@@ -233,9 +233,11 @@
       const b = botOf(a.id) || state.bots.find((x) => x.name === a.id); if (!b) return null;
       if (ch.room) { const r = findRoom(ch.room); if (r) b.room = r.id; }
       ['name', 'link', 'note'].forEach((k) => { if (k in ch) b[k] = ch[k]; });
-      if (OA.STATUS[ch.status]) b.status = ch.status;
+      // Bots from a local session take their status from the session, never from the chat.
+      if (OA.STATUS[ch.status] && !b.session) b.status = ch.status;
       if (ch.look) b.look = Object.assign({}, b.look, ch.look);
-      b.updated = new Date().toISOString(); return 'Updated: ' + b.name;
+      if (!b.session) b.updated = new Date().toISOString();
+      return 'Updated: ' + b.name;
     }
     if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
     if (a.type === 'add_room') { const r = { id: a.id && !roomOf(a.id) ? String(a.id) : uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }

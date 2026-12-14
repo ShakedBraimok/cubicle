@@ -1,6 +1,6 @@
 [package]
 name = "cubicle"
-version = "0.1.1"
+version = "0.1.2"
 description = "Every AI chat you have, in one office."
 license = "MIT"
 edition = "2021"

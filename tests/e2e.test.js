@@ -85,6 +85,40 @@ test('the chat applies what the model sends back', async (t) => {
   assert.match(await page.locator('#tabbody').textContent(), /Added Studio/);
 });
 
+test('the chat cannot change a status that comes from a session', async (t) => {
+  const page = await open(t, {
+    fn: () => {
+      if (localStorage.getItem('cubicle.v1')) return;
+      localStorage.setItem('cubicle.v1', JSON.stringify({
+        settings: { provider: 'anthropic', models: {}, keys: { anthropic: 'test-key' } },
+        rooms: [{ id: 'r1', name: 'shop', color: '#3a7bd5', theme: 'factory' }],
+        bots: [
+          { id: 'b1', room: 'r1', name: 'From session', status: 'work', session: 's1', kind: 'Claude Code', link: '', updated: new Date().toISOString(), look: {} },
+          { id: 'b2', room: 'r1', name: 'From link', status: 'work', link: 'https://chatgpt.com/c/x', updated: new Date().toISOString(), look: {} },
+        ],
+      }));
+    },
+  });
+  let prompt = '';
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    prompt = route.request().postData();
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'Done.', actions: [
+        { type: 'update_bot', id: 'b1', changes: { status: 'done', note: 'checked' } },
+        { type: 'update_bot', id: 'b2', changes: { status: 'done' } },
+      ] }) }] }) });
+  });
+  await page.click('#tab-chat');
+  await page.fill('#chatInput', 'Mark everything done');
+  await page.press('#chatInput', 'Enter');
+  await page.locator('#tabbody', { hasText: 'Done.' }).waitFor();
+  const bots = await page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')).bots);
+  assert.equal(bots[0].status, 'work', 'the session decides this one');
+  assert.equal(bots[0].note, 'checked', 'other changes still apply');
+  assert.equal(bots[1].status, 'done', 'a link bot can still be set by hand');
+  assert.match(prompt, /autoStatus/);
+});
+
 test('desktop: build the office from local sessions', async (t) => {
   const now = Date.now();
   const sessions = [

@@ -4,6 +4,12 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
+### Fixed
+
+- The office chat could change the status of a bot that follows a local session. That status now always comes from the session; the chat still changes everything else.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added
@@ -39,6 +45,7 @@ The first release.
 - **Web version:** open `app/index.html`, no server needed.
 - Backup and restore as JSON, a demo office, light and dark themes, and a phone layout.
 
-[Unreleased]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ShakedBraimok/cucbile/releases/tag/v0.1.0
