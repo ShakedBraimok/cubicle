@@ -34,7 +34,7 @@ jobs:
         run: npm run test:e2e
 
   desktop:
-    name: Desktop app
+    name: Desktop app (Linux)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -71,6 +71,31 @@ jobs:
           name: desktop-launch-screenshot
           path: smoke.png
           if-no-files-found: ignore
+
+  desktop-mac:
+    name: Desktop app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+      - name: Build (Apple silicon)
+        working-directory: src-tauri
+        run: cargo build --locked
+      - name: Build (Intel)
+        working-directory: src-tauri
+        run: cargo build --locked --target x86_64-apple-darwin
 
   versions:
     name: Versions match
