@@ -15,4 +15,5 @@ Read `docs/CONTEXT.md` first: it holds the idea, the decisions and the open ques
 - The desktop app (`src-tauri/`, Tauri 2) wraps `app/` unchanged. Anything desktop-only goes behind `window.__TAURI__` so the browser version keeps working. The Rust side only reads local session files and never sends them anywhere.
 - Pure logic goes where it can be tested without a browser (like `app/plan.js`). Before pushing: `npm test`, `npm run test:e2e`, and in `src-tauri/` `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. CI runs the same.
 - Versions are changed only with `npm run version X.Y.Z`. A release is a pushed `vX.Y.Z` tag, which builds and publishes the GitHub Release.
+- Brand images all come from `assets/logo.svg`. After changing it, run `node scripts/brand.js`, then `npx tauri icon assets/icon.png -o src-tauri/icons` (delete the android and ios folders it makes).
 - Screenshots for the README live in `docs/screenshots/` and are made with `scripts/screenshots.js`.

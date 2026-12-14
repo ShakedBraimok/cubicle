@@ -40,6 +40,8 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
 14. **A release is a GitHub Release.** Pushing a `v*` tag runs the tests, builds every platform and publishes a GitHub Release. Each file is also uploaded under a fixed name (for example `Cubicle-mac-arm64.dmg`), so a landing page can link to `releases/latest/download/<name>` and never needs updating.
 15. **Tests run on every push.** Unit tests (Node), browser tests (Playwright, with the LLM and the desktop bridge mocked), and Rust tests, fmt and clippy.
 
+16. **The logo.** A bot sitting in its own isometric cubicle, with a status board on the wall in the three status colours (needs you, working, done) and a speech bubble that says it is working. Everything comes from `assets/logo.svg`, and `node scripts/brand.js` renders the app icon source, the README banner and the GitHub social preview from it.
+
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 
 | Provider | Direct browser call | How |

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/banner.png" alt="Cubicle: a game-like office for all your AI conversations" width="860"></p>
+
 # Cubicle
 
 Your AIs' cubicles: an open-source, game-like office for all your AI conversations. Every chat, in ChatGPT, Claude, Gemini, Claude Code or anything else with a link, is a little character in a project room. You see at a glance who is waiting for you, who is working and who is done, and one click takes you back to the conversation.
