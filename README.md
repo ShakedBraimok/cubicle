@@ -76,7 +76,7 @@ git commit -am "Release 0.3.0"
 git tag v0.3.0 && git push origin main v0.3.0
 ```
 
-The tag starts [the release workflow](.github/workflows/release.yml). It runs the tests and builds on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
+Pushing the tag, or running **Actions › Release › Run workflow** with *publish* ticked, starts [the release workflow](.github/workflows/release.yml). Run it with *publish* off for a trial build that publishes nothing. It runs the tests and builds on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
 
 ## How is this different?
 

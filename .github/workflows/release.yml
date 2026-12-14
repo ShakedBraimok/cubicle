@@ -1,8 +1,11 @@
 # Releases Cubicle for macOS and Linux.
 #
 # - Push a tag like v0.1.0: tests, builds every platform and publishes a GitHub Release.
-# - Run it by hand (Actions › Release › Run workflow): a trial run that builds every
-#   platform and keeps the files as workflow artifacts, without publishing anything.
+# - Run it by hand (Actions › Release › Run workflow):
+#     publish off (default): a trial run that builds every platform and keeps the files
+#       as workflow artifacts, without publishing anything.
+#     publish on: releases the version in package.json from the chosen branch, creating
+#       its tag, exactly like pushing the tag.
 #
 # Every release also carries copies with fixed names, so a landing page can link to
 #   https://github.com/<owner>/<repo>/releases/latest/download/Cubicle-mac-arm64.dmg
@@ -12,6 +15,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release of the version in package.json (off = trial run only)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -23,6 +31,7 @@ jobs:
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       publish: ${{ steps.v.outputs.publish }}
+      release_id: ${{ steps.draft.outputs.id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,22 +41,61 @@ jobs:
       - run: npm ci
       - name: Version and changelog
         id: v
+        env:
+          PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
           node scripts/version.js --check
           v=$(node -p "require('./package.json').version")
+          publish=false
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             if [[ "$GITHUB_REF_NAME" != "v$v" ]]; then
               echo "::error::Tag $GITHUB_REF_NAME does not match version $v. Run: npm run version ${GITHUB_REF_NAME#v}"; exit 1
             fi
-            grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=false" >> "$GITHUB_OUTPUT"
+            publish=true
+          elif [[ "$PUBLISH_INPUT" == "true" ]]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+              echo "::error::v$v is already released. Run: npm run version <next version>"; exit 1
+            fi
+            publish=true
           fi
+          if [[ "$publish" == "true" ]]; then
+            grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
       - run: npm run lint
       - run: npm test
       - run: npx playwright install --with-deps chromium && npm run test:e2e
+      - name: Create the draft release
+        id: draft
+        if: steps.v.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          v=${TAG#v}
+          cat > notes.md <<'EOT'
+          ## Download
+
+          | Computer | File |
+          | --- | --- |
+          | Mac with Apple silicon (M1 and later) | `Cubicle-mac-arm64.dmg` |
+          | Mac with Intel | `Cubicle-mac-intel.dmg` |
+          | Linux, any distribution | `Cubicle-linux-x86_64.AppImage` |
+          | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
+          | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
+          | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
+
+          **Mac:** the app is not signed yet. The first time, right-click Cubicle in Applications and choose **Open**, or run `xattr -cr /Applications/Cubicle.app`.
+          **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+
+          EOT
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md >> notes.md
+          cat notes.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                 -f name="Cubicle $TAG" -F body=@notes.md -F draft=true --jq .id)
+          echo "Draft release $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
@@ -87,41 +135,12 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - name: Release notes
-        id: notes
-        shell: bash
-        run: |
-          v=${{ needs.check.outputs.tag }}; v=${v#v}
-          {
-            echo 'body<<CUBICLE_NOTES'
-            cat <<'EOT'
-          ## Download
-
-          | Computer | File |
-          | --- | --- |
-          | Mac with Apple silicon (M1 and later) | `Cubicle-mac-arm64.dmg` |
-          | Mac with Intel | `Cubicle-mac-intel.dmg` |
-          | Linux, any distribution | `Cubicle-linux-x86_64.AppImage` |
-          | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
-          | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
-          | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
-
-          **Mac:** the app is not signed yet. The first time, right-click Cubicle in Applications and choose **Open**, or run `xattr -cr /Applications/Cubicle.app`.
-          **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
-
-          EOT
-            awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md
-            echo 'CUBICLE_NOTES'
-          } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.tag || '' }}
-          releaseName: Cubicle ${{ needs.check.outputs.tag }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
+          # Empty on a trial run: build only, files kept as workflow artifacts.
+          releaseId: ${{ needs.check.outputs.release_id }}
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 
@@ -136,13 +155,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Add downloads with fixed names
+        env:
+          ID: ${{ needs.check.outputs.release_id }}
         run: |
           mkdir dl
-          gh release download "$TAG" --dir dl --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --paginate --jq '.[] | "\(.id) \(.name)"' |
+            while read -r aid name; do
+              gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "dl/$name"
+            done
+          ls -la dl
           scripts/fixed-names.sh dl out
-          gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
+          for f in out/*; do
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$(basename "$f")" > /dev/null
+            echo "uploaded $(basename "$f")"
+          done
       - name: Publish
-        run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+        env:
+          ID: ${{ needs.check.outputs.release_id }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true --jq .html_url
       - name: Check the download links
         run: |
           sleep 10
