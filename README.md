@@ -32,7 +32,7 @@ No integrations to set up and no server: it works with links, so it supports eve
 
 ## Download
 
-The website: **https://shakedbraimok.github.io/cucbile/** (with a version you can [try in your browser](https://shakedbraimok.github.io/cucbile/app/)).
+The website: **https://cubicle-ai.com/** (with a version you can [try in your browser](https://cubicle-ai.com/app/)).
 
 The desktop app reads your Claude Code and Codex sessions on your computer and offers to build the office from them: one room per project, one bot per session, shown to you as a plan before anything is created.
 

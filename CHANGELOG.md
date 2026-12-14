@@ -4,6 +4,10 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The website moved to https://cubicle-ai.com.
+
 ## [0.1.3] - 2026-12-14
 
 ### Changed
