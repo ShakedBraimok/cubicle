@@ -4,6 +4,10 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- A website with downloads for every computer and a version you can try in the browser, published to GitHub Pages from `site/`.
+
 ## [0.1.2] - 2026-12-14
 
 ### Fixed

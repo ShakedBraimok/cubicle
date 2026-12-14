@@ -3,10 +3,10 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/', 'src-tauri/target/', 'src-tauri/gen/'] },
+  { ignores: ['node_modules/', 'src-tauri/target/', 'src-tauri/gen/', '_site/'] },
   js.configs.recommended,
   {
-    files: ['app/**/*.js'],
+    files: ['app/**/*.js', 'site/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser } },
   },
   {
