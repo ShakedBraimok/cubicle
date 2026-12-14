@@ -56,7 +56,7 @@
         const h = hash(s.id);
         actions.push({
           type: 'add_bot', room, name: s.title || 'Untitled session', status: statusOf(s),
-          kind: s.tool, session: s.id, resume: s.resume || '', note: s.cwd || '',
+          kind: s.tool, session: s.id, resume: s.resume || '', note: s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
           updated: new Date(s.updated_ms || Date.now()).toISOString(),
           look: { shape: SHAPES[h % 4], eyes: EYES[(h >> 3) % 4] },
         });
@@ -78,7 +78,49 @@
       const status = statusOf(s);
       const updated = new Date(s.updated_ms).toISOString();
       if (status !== b.status || updated !== b.updated) { b.status = status; b.updated = updated; changed++; }
+      if (s.usage && JSON.stringify(s.usage) !== JSON.stringify(b.usage || {})) { b.usage = s.usage; changed++; }
     }
     return changed;
+  };
+
+  /** "2026-12": the month token totals are kept under (UTC, as in the session files). */
+  OA.monthOf = (d) => new Date(d).toISOString().slice(0, 7);
+
+  /** 950, 12.4K, 3.1M: a short token count. */
+  OA.fmtTokens = function (n) {
+    if (n < 1000) return String(n);
+    const [d, u] = n < 1e6 ? [1e3, 'K'] : n < 1e9 ? [1e6, 'M'] : [1e9, 'B'];
+    const x = n / d;
+    return (x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x)) + u;
+  };
+
+  /**
+   * Tokens used in one month, from the usage the desktop shell read for each session bot.
+   * Returns {total, rooms: [{id, name, n}], tools: [{name, n}], bots: [{id, name, n}]}, biggest first.
+   */
+  OA.usageReport = function (state, month) {
+    const rooms = new Map(), tools = new Map(), bots = [];
+    let total = 0;
+    for (const b of state.bots || []) {
+      const n = (b.usage && b.usage[month]) || 0;
+      if (!n) continue;
+      total += n;
+      bots.push({ id: b.id, name: b.name, n });
+      rooms.set(b.room, (rooms.get(b.room) || 0) + n);
+      const tool = b.kind || 'Other';
+      tools.set(tool, (tools.get(tool) || 0) + n);
+    }
+    const big = (a, b) => b.n - a.n;
+    return {
+      total,
+      rooms: [...rooms].map(([id, n]) => ({ id, name: ((state.rooms || []).find((r) => r.id === id) || { name: 'No room' }).name, n })).sort(big),
+      tools: [...tools].map(([name, n]) => ({ name, n })).sort(big),
+      bots: bots.sort(big),
+    };
+  };
+
+  // Bots read from local sessions that have just turned to "Needs you". `before` maps bot id to its old status.
+  OA.turnedToWait = function (before, bots) {
+    return (bots || []).filter((b) => b.session && b.status === 'wait' && before[b.id] && before[b.id] !== 'wait');
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -144,3 +144,63 @@ test('every download link has a fixed-name copy in the release', () => {
   }
   assert.ok(links >= 8, 'README has the download table');
 });
+
+test('rooms take things until their spots are full', () => {
+  const room = { name: 'Lab', items: [] };
+  for (let k = 0; k < 7; k++) assert.equal(OA.addItem(room, 'plant').ok, true);
+  const full = OA.addItem(room, 'sofa');
+  assert.equal(full.ok, false);
+  assert.match(full.msg, /No free floor space in Lab/);
+  assert.equal(OA.addItem(room, 'whiteboard').ok, true, 'wall spots are counted apart from the floor');
+  assert.equal(OA.addItem(room, 'clock').ok, true);
+  assert.equal(OA.addItem(room, 'poster').ok, false, 'two wall spots');
+  assert.equal(OA.addItem(room, 'piano').ok, false, 'only known things');
+  assert.equal(OA.removeItem(room, 'plant').ok, true);
+  assert.equal(room.items.filter((t) => t === 'plant').length, 6);
+  assert.equal(OA.removeItem(room, 'sofa').ok, false);
+  OA.removeItem(room, 'all');
+  assert.deepEqual(plain(room.items), []);
+  // Old saved rooms have no items, and unknown ones are dropped when adding.
+  const old = { name: 'Old', items: ['ghost'] };
+  OA.addItem(old, 'lamp');
+  assert.deepEqual(plain(old.items), ['lamp']);
+  assert.match(OA.systemPrompt({ rooms: [], bots: [], types: {} }), /add_item.*remove_item/s);
+});
+
+test('turnedToWait finds session bots that just started waiting', () => {
+  const bots = [
+    { id: 'a', session: 's1', status: 'wait' },
+    { id: 'b', session: 's2', status: 'wait' },
+    { id: 'c', status: 'wait' },
+    { id: 'd', session: 's4', status: 'wait' },
+  ];
+  const got = OA.turnedToWait({ a: 'work', b: 'wait', c: 'work' }, bots).map((b) => b.id);
+  assert.deepEqual(got, ['a'], 'not already waiting, not link bots, not brand new');
+});
+
+test('usageReport adds up tokens by room, tool and bot for one month', () => {
+  const state = {
+    rooms: [{ id: 'r1', name: 'Shop' }, { id: 'r2', name: 'Blog' }],
+    bots: [
+      { id: 'a', name: 'A', room: 'r1', kind: 'Claude Code', usage: { '2026-12': 1000, '2026-11': 9 } },
+      { id: 'b', name: 'B', room: 'r2', kind: 'Codex', usage: { '2026-12': 3000 } },
+      { id: 'c', name: 'C', room: 'r1', kind: 'Claude Code', usage: { '2026-12': 500 } },
+      { id: 'd', name: 'D', room: 'r1', link: 'https://chatgpt.com/c/x' },
+    ],
+  };
+  const u = OA.usageReport(state, '2026-12');
+  assert.equal(u.total, 4500);
+  assert.deepEqual(Array.from(u.rooms, (r) => [r.name, r.n]), [['Blog', 3000], ['Shop', 1500]]);
+  assert.deepEqual(Array.from(u.tools, (r) => [r.name, r.n]), [['Codex', 3000], ['Claude Code', 1500]]);
+  assert.deepEqual(Array.from(u.bots, (b) => b.id), ['b', 'a', 'c']);
+  assert.equal(OA.usageReport(state, '2026-10').total, 0);
+  assert.deepEqual([950, 1234, 45600, 3100000, 2e9].map(OA.fmtTokens), ['950', '1.2K', '46K', '3.1M', '2B']);
+});
+
+test('refreshFromSessions keeps the token usage of session bots', () => {
+  const state = { bots: [{ id: 'a', session: 's1', status: 'work', updated: new Date(1000).toISOString() }] };
+  const s = { id: 's1', status: 'work', updated_ms: 1000, usage: { '2026-12': 42 } };
+  assert.equal(OA.refreshFromSessions(state, [s]), 1);
+  assert.deepEqual({ ...state.bots[0].usage }, { '2026-12': 42 });
+  assert.equal(OA.refreshFromSessions(state, [s]), 0);
+});

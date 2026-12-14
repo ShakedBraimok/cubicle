@@ -160,7 +160,7 @@ main>section{max-width:1240px;margin:0 auto;padding:96px 24px}
 .num{flex:none;width:52px;height:52px;display:grid;place-items:center;border:2px solid var(--line);border-radius:14px;background:var(--accent);color:#fff;font:1.3rem Silkscreen,monospace;box-shadow:3px 3px 0 var(--line)}
 
 /* 7. Feature tabs */
-.ftabs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:36px 0 24px}
+.ftabs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:36px 0 24px}
 .ftabs button{position:relative;text-align:left;padding:16px 18px 20px;border:2px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s}
 .ftabs button b{display:block;font-size:1rem}
 .ftabs button span{display:block;font-size:.85rem;color:var(--mute);line-height:1.4;margin-top:4px}

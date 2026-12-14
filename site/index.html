@@ -101,7 +101,7 @@
       <h2 class="reveal">Step away.<br><span class="hl">Your office keeps watch.</span></h2>
       <div class="clock" id="clock" aria-hidden="true">09:00</div>
       <div class="feed" id="feed" aria-live="polite"></div>
-      <p class="small dim reveal">In the desktop app, characters from Claude Code and Codex update by themselves. When one needs you, you see it.</p>
+      <p class="small dim reveal">In the desktop app, characters from Claude Code and Codex update by themselves. Turn on notifications and your computer tells you the moment one needs you.</p>
     </div>
   </section>
 
@@ -127,12 +127,16 @@
       <button role="tab" aria-selected="false" aria-controls="fp" data-i="1"><b>Built from your sessions</b><span>One room per project, shown as a plan first.</span><i></i></button>
       <button role="tab" aria-selected="false" aria-controls="fp" data-i="2"><b>Change it by asking</b><span>“Make every Gemini bot purple.”</span><i></i></button>
       <button role="tab" aria-selected="false" aria-controls="fp" data-i="3"><b>Characters you design</b><span>Body, eyes, colour, accessory.</span><i></i></button>
+      <button role="tab" aria-selected="false" aria-controls="fp" data-i="4"><b>Tokens this month</b><span>By room, by tool and by bot.</span><i></i></button>
+      <button role="tab" aria-selected="false" aria-controls="fp" data-i="5"><b>Furnish your rooms</b><span>“Put a plant and a whiteboard in Research.”</span><i></i></button>
     </div>
     <figure class="fpanel reveal" id="fp" role="tabpanel">
       <img src="img/built-office.png" alt="An office built from local sessions, with each character's status" width="1440" height="980">
       <img src="img/build-from-sessions.png" alt="The plan Cubicle shows before building rooms from local sessions" width="1440" height="980" loading="lazy">
       <img src="img/office-chat.png" alt="The office chat adding a bot and restyling characters" width="1440" height="980" loading="lazy">
       <img src="img/character-editor.png" alt="The character editor" width="1440" height="980" loading="lazy">
+      <img src="img/tokens.png" alt="Tokens used this month, by room, by tool and by bot" width="1440" height="980" loading="lazy">
+      <img src="img/furniture.png" alt="A room with a whiteboard, a plant and a coffee machine, and the things list in Settings" width="1440" height="980" loading="lazy">
     </figure>
   </section>
 
@@ -141,7 +145,7 @@
     <div class="maker-text">
       <p class="eyebrow reveal">Make it yours</p>
       <h2 class="reveal">Not a dashboard.<br>An office you actually like.</h2>
-      <p class="reveal">The office starts empty and every room and character is yours to design. Or describe one in words and the office chat draws it, using your own AI.</p>
+      <p class="reveal">The office starts empty and every room and character is yours to design. Add plants, sofas, whiteboards and more. Or describe what you want in words and the office chat makes it, using your own AI.</p>
       <div class="row reveal">
         <button class="btn primary" type="button" id="shuffle">Shuffle</button>
         <a class="btn" href="app/">Design yours</a>
@@ -159,7 +163,7 @@
       <h2 class="reveal">Your chats<br><span class="hl">stay yours.</span></h2>
       <ul class="safe-list">
         <li class="reveal"><b>No server</b><span>Your office lives in your browser or the desktop app. There is no account and nothing to sign in to.</span></li>
-        <li class="reveal"><b>Read, never sent</b><span>The desktop app reads session files on your computer to show their status. Nothing is uploaded.</span></li>
+        <li class="reveal"><b>Read, never sent</b><span>The desktop app reads session files on your computer to show their status and count their tokens. Nothing is uploaded.</span></li>
         <li class="reveal"><b>Your key, your AI</b><span>The office chat uses your own API key. It stays on your device and goes only to its own provider.</span></li>
         <li class="reveal"><b>Open source</b><span>MIT licensed. Read every line on GitHub.</span></li>
       </ul>
@@ -208,6 +212,8 @@
       <details class="reveal" open><summary>Is Cubicle free?</summary><p>Yes. It is open source under the MIT license, with no account, no subscription and no server.</p></details>
       <details class="reveal"><summary>Which AI tools does it work with?</summary><p>Any chat you can link to: ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot and more. Cubicle recognises the tool from the link. The desktop app also finds your Claude Code and Codex sessions by itself.</p></details>
       <details class="reveal"><summary>How does it know a chat needs me?</summary><p>For Claude Code and Codex, the desktop app reads the end of each session file on your computer every few seconds. If the agent is still writing or running a tool, the character is Working. If it asked you a question or waits for your approval, it is Needs you. When the turn is over, it is Done.</p></details>
+      <details class="reveal"><summary>Can it tell me when a chat needs me?</summary><p>Yes, in the desktop app. Turn on “Tell me when a bot needs me” in Settings and you get a notification when a Claude Code or Codex session stops to ask you something.</p></details>
+      <details class="reveal"><summary>Can I see how many tokens I use?</summary><p>Yes, for Claude Code and Codex sessions in the desktop app. Settings shows this month's tokens by room, by tool and by bot, counted from the session files on your computer: new input and output, without cached reads.</p></details>
       <details class="reveal"><summary>Does it read my ChatGPT or Claude web chats?</summary><p>No. Web chats are links you add, and you set their status yourself for now. Following them automatically, with a browser extension, is <a href="https://github.com/ShakedBraimok/cubicle/issues/6">on the list</a>.</p></details>
       <details class="reveal"><summary>Do I need an API key?</summary><p>Only for the office chat, which changes the office when you ask it to. It uses your own key with the AI you choose. Everything else works without one.</p></details>
       <details class="reveal"><summary>Where is my office saved?</summary><p>On your device: in your browser, or in the desktop app. Use Settings › Backup to copy it to another computer.</p></details>

@@ -5,11 +5,12 @@
 //! Claude Code (~/.claude/projects) and Codex (~/.codex/sessions) keep on disk,
 //! so the app can propose rooms and bots before the office is built, and it
 //! works out each session's status from the end of its file: running, waiting
-//! for the user, or done. Nothing is sent anywhere: the files are only read.
+//! for the user, or done. It also adds up the tokens each session used, by
+//! month. Nothing is sent anywhere: the files are only read.
 
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -48,6 +49,9 @@ pub struct LocalSession {
     pub status: String,
     /// Command that reopens the session in a terminal.
     pub resume: String,
+    /// Tokens used, by month ("2026-12"): new input (cached reads left out)
+    /// plus output.
+    pub usage: BTreeMap<String, u64>,
 }
 
 fn now_ms() -> u64 {
@@ -364,7 +368,11 @@ pub fn read_claude_code(root: &Path, now: u64) -> Vec<LocalSession> {
     jsonl_files(root, &mut files, 0);
     newest(files)
         .into_iter()
-        .filter_map(|(p, t)| cached(&p, t, now, parse_claude_code))
+        .filter_map(|(p, t)| {
+            let mut s = cached(&p, t, now, parse_claude_code)?;
+            s.usage = usage(&p, count_claude);
+            Some(s)
+        })
         .collect()
 }
 
@@ -415,6 +423,7 @@ fn parse_claude_code(p: &Path) -> Parsed {
             title: tidy(&title),
             status: String::new(),
             updated_ms: 0,
+            usage: BTreeMap::new(),
             cwd,
             id,
         },
@@ -428,7 +437,11 @@ pub fn read_codex(root: &Path, now: u64) -> Vec<LocalSession> {
     jsonl_files(root, &mut files, 0);
     newest(files)
         .into_iter()
-        .filter_map(|(p, t)| cached(&p, t, now, parse_codex))
+        .filter_map(|(p, t)| {
+            let mut s = cached(&p, t, now, parse_codex)?;
+            s.usage = usage(&p, count_codex);
+            Some(s)
+        })
         .collect()
 }
 
@@ -474,6 +487,7 @@ fn parse_codex(p: &Path) -> Parsed {
             title,
             status: String::new(),
             updated_ms: 0,
+            usage: BTreeMap::new(),
             cwd,
             id,
         },
@@ -482,6 +496,90 @@ fn parse_codex(p: &Path) -> Parsed {
 }
 
 /// Every local session found on this computer, newest first.
+/// What has been counted of one file so far: where reading stopped, the
+/// totals by month and the message ids already counted.
+#[derive(Default)]
+struct Tally {
+    offset: u64,
+    months: BTreeMap<String, u64>,
+    seen: HashSet<String>,
+}
+
+fn n(v: &Value, key: &str) -> u64 {
+    v.get(key).and_then(Value::as_u64).unwrap_or(0)
+}
+
+fn month_of(v: &Value) -> Option<String> {
+    let ts = v.get("timestamp").and_then(Value::as_str)?;
+    (ts.len() >= 7).then(|| ts[..7].to_string())
+}
+
+/// Claude Code writes one line per part of a reply, each with the usage of
+/// the whole reply, so a reply is counted once, by its message id.
+fn count_claude(v: &Value, t: &mut Tally) {
+    if v.get("type").and_then(Value::as_str) != Some("assistant") {
+        return;
+    }
+    let Some(u) = v.pointer("/message/usage") else {
+        return;
+    };
+    if let Some(id) = v.pointer("/message/id").and_then(Value::as_str) {
+        if !t.seen.insert(id.to_string()) {
+            return;
+        }
+    }
+    let used = n(u, "input_tokens") + n(u, "cache_creation_input_tokens") + n(u, "output_tokens");
+    if let (Some(m), true) = (month_of(v), used > 0) {
+        *t.months.entry(m).or_default() += used;
+    }
+}
+
+/// Codex writes a token_count event after each model call; `last_token_usage`
+/// is that call alone.
+fn count_codex(v: &Value, t: &mut Tally) {
+    if v.pointer("/payload/type").and_then(Value::as_str) != Some("token_count") {
+        return;
+    }
+    let Some(u) = v.pointer("/payload/info/last_token_usage") else {
+        return;
+    };
+    let used =
+        n(u, "input_tokens").saturating_sub(n(u, "cached_input_tokens")) + n(u, "output_tokens");
+    if let (Some(m), true) = (month_of(v), used > 0) {
+        *t.months.entry(m).or_default() += used;
+    }
+}
+
+/// Tokens by month for one file. Only the part written since the last call is
+/// read, so a long session that keeps growing stays cheap to follow.
+fn usage(p: &Path, count: fn(&Value, &mut Tally)) -> BTreeMap<String, u64> {
+    static TALLIES: OnceLock<Mutex<HashMap<PathBuf, Tally>>> = OnceLock::new();
+    let Ok(mut all) = TALLIES.get_or_init(Default::default).lock() else {
+        return BTreeMap::new();
+    };
+    let t = all.entry(p.to_path_buf()).or_default();
+    let len = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    if len < t.offset {
+        *t = Tally::default(); // the file was replaced
+    }
+    if len > t.offset {
+        if let Ok(mut f) = fs::File::open(p) {
+            let mut buf = Vec::new();
+            if f.seek(SeekFrom::Start(t.offset)).is_ok() && f.read_to_end(&mut buf).is_ok() {
+                // Stop at the last full line; the rest is read next time.
+                let end = buf.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+                for line in String::from_utf8_lossy(&buf[..end]).lines() {
+                    if let Ok(v) = serde_json::from_str::<Value>(line) {
+                        count(&v, t);
+                    }
+                }
+                t.offset += end as u64;
+            }
+        }
+    }
+    t.months.clone()
+}
+
 #[tauri::command]
 fn local_sessions() -> Vec<LocalSession> {
     let Some(home) = dirs::home_dir() else {
@@ -498,6 +596,7 @@ fn local_sessions() -> Vec<LocalSession> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![local_sessions])
         .run(tauri::generate_context!())
         .expect("error while running Cubicle");
@@ -735,6 +834,56 @@ mod tests {
         for s in local_sessions() {
             println!("{:5} {:12} {:20} {}", s.status, s.tool, s.project, s.title);
         }
+    }
+
+    #[test]
+    fn claude_code_tokens_are_counted_once_per_reply_by_month() {
+        let root = tmp("cc-usage");
+        let f = root.join("u.jsonl");
+        let part = |id: &str, ts: &str| {
+            format!(
+                r#"{{"type":"assistant","timestamp":"{ts}","message":{{"id":"{id}","usage":{{"input_tokens":10,"cache_creation_input_tokens":100,"cache_read_input_tokens":5000,"output_tokens":20}},"content":[{{"type":"text","text":"ok"}}]}}}}"#
+            )
+        };
+        let lines = [
+            PROMPT.to_string(),
+            part("m1", "2026-11-30T23:00:00Z"),
+            part("m2", "2026-12-01T09:00:00Z"),
+            part("m2", "2026-12-01T09:00:01Z"),
+        ];
+        fs::write(&f, lines.join("\n") + "\n").unwrap();
+        let u = &read_claude_code(&root, now_ms())[0].usage;
+        assert_eq!(u.get("2026-11"), Some(&130));
+        assert_eq!(
+            u.get("2026-12"),
+            Some(&130),
+            "the same reply twice counts once"
+        );
+        // Only what is added later is read, and counted on top.
+        let more = part("m3", "2026-12-02T09:00:00Z");
+        fs::write(&f, lines.join("\n") + "\n" + &more + "\n").unwrap();
+        let u = &read_claude_code(&root, now_ms())[0].usage;
+        assert_eq!(u.get("2026-12"), Some(&260));
+    }
+
+    #[test]
+    fn codex_tokens_are_counted_by_month() {
+        let root = tmp("cx-usage");
+        let count = |input: u64, cached: u64, out: u64| {
+            format!(
+                r#"{{"timestamp":"2026-12-03T10:00:00Z","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":999999}},"last_token_usage":{{"input_tokens":{input},"cached_input_tokens":{cached},"output_tokens":{out}}}}}}}}}"#
+            )
+        };
+        let lines = [
+            r#"{"type":"session_meta","payload":{"id":"cx-1","cwd":"/w/blog"}}"#.to_string(),
+            r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Hi"}]}}"#.to_string(),
+            count(1000, 800, 50),
+            count(500, 0, 10),
+            r#"{"timestamp":"2026-12-03T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":null}}"#.to_string(),
+        ];
+        fs::write(root.join("r.jsonl"), lines.join("\n") + "\n").unwrap();
+        let u = &read_codex(&root, now_ms())[0].usage;
+        assert_eq!(u.get("2026-12"), Some(&760));
     }
 
     #[test]

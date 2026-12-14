@@ -150,3 +150,15 @@ dialog h2{margin:0;font-size:22px}
 .types button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:2px 12px 2px 6px;border:2px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:14px;cursor:pointer}
 .types button b{font-weight:700}
 .types button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+/* Things in a room (Settings › Rooms) */
+.items{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 12px}
+.item{min-height:32px;padding:2px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font:13px Rubik,sans-serif;cursor:pointer}
+.item span{color:var(--mute);margin-left:2px}
+.items .addItem{width:auto;min-height:32px;padding:2px 8px;font-size:13px}
+label.check{display:flex;align-items:center;gap:8px;font-size:14px}
+.utotal{margin:0;font-size:14px;color:var(--mute)}
+.utotal b{font-size:26px;color:var(--ink);margin-right:4px}
+.usage h4{margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.urow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;margin:4px 0}
+.urow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urow i{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:var(--accent)}

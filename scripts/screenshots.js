@@ -55,7 +55,7 @@ const out = (n) => path.resolve(__dirname, '../docs/screenshots', n);
     ['shop-api', 'Fix the checkout total rounding', 0.02, 'work'], ['shop-api', 'Add coupon codes to the cart', 3], ['shop-api', 'Write tests for refunds', 26],
     ['shop-api', 'Upgrade the payment SDK', 50], ['landing-page', 'Hero section copy, three options', 1, 'wait'], ['landing-page', 'Make the pricing table responsive', 30],
     ['weather-bot', 'Add an hourly forecast', 5], ['weather-bot', 'Fix the time zone bug', 70], ['infra', 'Terraform for the staging cluster', 9],
-  ].map(([project, title, hrs, status], i) => ({ tool: i % 4 === 3 ? 'Codex' : 'Claude Code', id: 's' + i, title, project, cwd: '/work/' + project, updated_ms: t - hrs * h, status: status || 'done', resume: 'claude --resume s' + i }));
+  ].map(([project, title, hrs, status], i) => ({ tool: i % 4 === 3 ? 'Codex' : 'Claude Code', id: 's' + i, title, project, cwd: '/work/' + project, updated_ms: t - hrs * h, status: status || 'done', resume: 'claude --resume s' + i, usage: { [new Date(t).toISOString().slice(0, 7)]: Math.round(2.4e6 / (i + 1.3)) } }));
   const d = await browser.newPage({ viewport: { width: 1440, height: 980 }, deviceScaleFactor: 2 });
   d.on('pageerror', (e) => errors.push('desktop: ' + e.message));
   await d.addInitScript((list) => { window.__TAURI__ = { core: { invoke: async (c) => (c === 'local_sessions' ? list : null) } }; }, sample);
@@ -66,6 +66,17 @@ const out = (n) => path.resolve(__dirname, '../docs/screenshots', n);
   await d.click('#dlgForm button[type=submit]');
   await d.waitForTimeout(800);
   await d.screenshot({ path: out('built-office.png') });
+  await d.click('#tab-settings');
+  await d.waitForTimeout(500);
+  await d.screenshot({ path: out('tokens.png') });
+
+  // Things in a room, added from Settings or by asking the chat.
+  await page.click('#card [data-act=close]');
+  await page.click('#room-ra');
+  await page.click('#tab-settings');
+  await page.evaluate(() => { const h = [...document.querySelectorAll('#tabbody h3')].find((x) => x.textContent === 'Rooms'); document.getElementById('tabbody').scrollTop = h.offsetTop - 12; });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: out('furniture.png') });
 
   console.log(errors.length ? errors : 'no page errors');
   await browser.close();

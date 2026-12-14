@@ -119,6 +119,29 @@ test('the chat cannot change a status that comes from a session', async (t) => {
   assert.match(prompt, /autoStatus/);
 });
 
+test('things go into rooms by chat and from Settings', async (t) => {
+  const page = await open(t, {
+    fn: () => {
+      if (localStorage.getItem('cubicle.v1')) return;
+      localStorage.setItem('cubicle.v1', JSON.stringify({ settings: { provider: 'anthropic', models: {}, keys: { anthropic: 'test-key' } }, rooms: [{ id: 'r1', name: 'Research', color: '#3a7bd5', theme: 'class' }], bots: [] }));
+    },
+  });
+  await page.route('https://api.anthropic.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'Done.', actions: [{ type: 'add_item', room: 'Research', item: 'whiteboard' }, { type: 'add_item', room: 'r1', item: 'plant', count: 2 }] }) }] }) }));
+  await page.click('#tab-chat');
+  await page.fill('#chatInput', 'Put a whiteboard and two plants in the Research room');
+  await page.press('#chatInput', 'Enter');
+  await page.locator('#tabbody', { hasText: 'Done.' }).waitFor();
+  const items = () => page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')).rooms[0].items);
+  assert.deepEqual(await items(), ['whiteboard', 'plant', 'plant']);
+  await page.click('#tab-settings');
+  await page.selectOption('.items select.addItem', 'sofa');
+  assert.deepEqual(await items(), ['whiteboard', 'plant', 'plant', 'sofa']);
+  await page.click('.items .item >> nth=0');
+  assert.deepEqual(await items(), ['plant', 'plant', 'sofa']);
+  assert.equal(await page.locator('.items .item').count(), 3);
+});
+
 test('desktop: build the office from local sessions', async (t) => {
   const now = Date.now();
   const sessions = [
@@ -150,6 +173,42 @@ test('desktop: build the office from local sessions', async (t) => {
   await page.click('#tabbody [data-act=scan]');
   assert.equal(await page.locator('#dlgForm .plan li').count(), 1);
   assert.match(await page.locator('#dlgForm .plan li').textContent(), /blog/);
+});
+
+test('desktop: tokens this month, and a notification when a session bot turns to Needs you', async (t) => {
+  const now = Date.now();
+  const sessions = [{ tool: 'Claude Code', id: 's1', title: 'Fix the checkout', cwd: '/w/shop', project: 'shop', updated_ms: now - 6e4, status: 'work', resume: 'claude --resume s1', usage: { [new Date().toISOString().slice(0, 7)]: 12345, '2020-01': 999 } }];
+  const page = await open(t, {
+    fn: (list) => {
+      window.__list = list; window.__sent = [];
+      window.__TAURI__ = { core: { invoke: async (cmd, args) => {
+        if (cmd === 'local_sessions') return window.__list;
+        if (cmd === 'plugin:notification|request_permission') return 'granted';
+        if (cmd === 'plugin:notification|notify') window.__sent.push(args.options);
+        return null;
+      } } };
+      const si = window.setInterval;
+      window.setInterval = (f, ms) => { if (ms === 15000) window.__tick = f; return si(f, ms); };
+    },
+    arg: sessions,
+  });
+  await page.click('#emptyOffice [data-act=scan]');
+  await page.click('#dlgForm button[type=submit]');
+  const turn = (status) => page.evaluate(async (st) => { window.__list = [Object.assign({}, window.__list[0], { status: st, updated_ms: window.__list[0].updated_ms + 1000 })]; await window.__tick(); }, status);
+  // Off by default: nothing is sent.
+  await turn('wait');
+  assert.deepEqual(await page.evaluate(() => window.__sent), []);
+  await page.click('#tab-settings');
+  // Tokens this month, from the same session files.
+  assert.match(await page.locator('#usage').textContent(), /12K tokens.*By room.*shop.*12K.*By tool.*Claude Code.*Busiest bots.*Fix the checkout/s);
+  await page.check('#sNotify');
+  await turn('work');
+  await turn('wait');
+  await turn('wait');
+  const sent = await page.evaluate(() => window.__sent);
+  assert.equal(sent.length, 1, 'once per change, not every refresh');
+  assert.equal(sent[0].title, 'Fix the checkout needs you');
+  assert.match(sent[0].body, /Claude Code · shop/);
 });
 
 test('dark mode: panels and dialogs are solid, not see-through', async () => {

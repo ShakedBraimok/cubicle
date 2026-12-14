@@ -11,7 +11,8 @@
   const P = (x, y, z = 0) => [(x - y) * 22, (x + y) * 11 - z];
   const pts = (a) => a.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
   const shade = (hex, f) => {
-    const n = parseInt(String(hex).replace('#', ''), 16) || 0;
+    const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(String(hex).replace(/\s/g, ''));
+    const n = m ? (+m[1] << 16) + (+m[2] << 8) + +m[3] : parseInt(String(hex).replace('#', ''), 16) || 0;
     const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f));
     return 'rgb(' + c.join(',') + ')';
   };
@@ -64,6 +65,75 @@
       for (let k = 0; k < 3; k++) s += box(ox + 6.2, oy + 0.25, 3.2, 0.1, 3, '#e8dcc8', 9 + k * 12);
       s += box(ox + 0.3, oy + 2, 1.4, 5, 14, c) + box(ox + 0.3, oy + 2, 0.5, 5, 30, shade(c, 0.9)) + plant(ox + 0.9, oy + 9.4) + plant(ox + 10.2, oy + 0.9);
     }
+    return s;
+  }
+
+  // ---------- things people add to a room ----------
+  // A room has fixed spots: seven on the floor along its open sides, two on the walls. Items fill them in order.
+  const FLOOR = [[3, 9.8], [5.6, 9.8], [8.2, 9.8], [10.1, 9.9], [10.1, 7.2], [10.1, 4.6], [10.1, 2.4]];
+  const WALL = [['L', 7.2, 9.6], ['R', 9.7, 10.8]];
+  OA.ITEMS = {
+    plant: { label: 'Plant' }, lamp: { label: 'Floor lamp' }, sofa: { label: 'Sofa' }, bookshelf: { label: 'Bookshelf' },
+    coffee: { label: 'Coffee machine' }, cooler: { label: 'Water cooler' }, beanbag: { label: 'Beanbag' },
+    whiteboard: { label: 'Whiteboard', wall: true }, poster: { label: 'Poster', wall: true }, clock: { label: 'Clock', wall: true },
+  };
+  /** Adds an item to a room if a spot is free. Returns a short message for the user. */
+  OA.addItem = function (room, type) {
+    const it = OA.ITEMS[type];
+    if (!it) return { ok: false, msg: 'Unknown item: ' + type };
+    room.items = (room.items || []).filter((t) => OA.ITEMS[t]);
+    const used = room.items.filter((t) => !!OA.ITEMS[t].wall === !!it.wall).length;
+    if (used >= (it.wall ? WALL.length : FLOOR.length)) return { ok: false, msg: `No free ${it.wall ? 'wall' : 'floor'} space in ${room.name}` };
+    room.items.push(type);
+    return { ok: true, msg: `Added ${it.label.toLowerCase()} to ${room.name}` };
+  };
+  /** Removes the last item of a type from a room ('all' empties it). */
+  OA.removeItem = function (room, type) {
+    const list = room.items || [];
+    if (type === 'all') { const n = list.length; room.items = []; return { ok: n > 0, msg: `Cleared ${room.name}` }; }
+    const i = list.lastIndexOf(type);
+    if (i < 0) return { ok: false, msg: `No ${(OA.ITEMS[type] || { label: type }).label.toLowerCase()} in ${room.name}` };
+    list.splice(i, 1);
+    return { ok: true, msg: `Removed ${OA.ITEMS[type].label.toLowerCase()} from ${room.name}` };
+  };
+
+  function floorItem(type, x, y, c) {
+    const [px, py] = P(x, y);
+    if (type === 'plant') return plant(x, y);
+    if (type === 'lamp') return `<ellipse cx="${px}" cy="${py}" rx="9" ry="4.5" fill="#2b2833"/><line x1="${px}" y1="${py}" x2="${px}" y2="${py - 52}" stroke="#2b2833" stroke-width="2.5"/><ellipse cx="${px}" cy="${py - 46}" rx="22" ry="11" fill="#fff3c4" opacity=".35"/><path d="M${px - 11},${py - 50} L${px - 7},${py - 66} L${px + 7},${py - 66} L${px + 11},${py - 50} Z" fill="#ffd166" ${SK}/>`;
+    if (type === 'sofa') return box(x - 0.9, y - 0.45, 1.8, 0.28, 20, c) + box(x - 0.9, y - 0.17, 1.8, 0.62, 9, c) + box(x - 0.9, y - 0.45, 0.25, 0.9, 14, c) + box(x + 0.65, y - 0.45, 0.25, 0.9, 14, c);
+    if (type === 'bookshelf') {
+      let s = box(x - 0.8, y - 0.3, 1.6, 0.6, 40, WOOD);
+      ['#e2574f', '#3a7bd5', '#f2c14e', '#4da86a', '#7a5af5'].forEach((col, k) => { s += box(x - 0.7 + k * 0.3, y - 0.2, 0.22, 0.4, 8 + (k % 2) * 3, col, 40); });
+      return s;
+    }
+    if (type === 'coffee') { const [cx, cy] = P(x + 0.35, y + 0.1, 18); return box(x - 0.5, y - 0.4, 1, 0.8, 18, '#d9d2c3') + box(x - 0.35, y - 0.35, 0.6, 0.45, 16, DARK, 18) + `<rect x="${cx - 3}" y="${cy - 6}" width="6" height="6" rx="1.5" fill="#fff" ${SK}/><path d="M${cx - 1},${cy - 9} q2,-3 0,-6" stroke="#a29cb0" stroke-width="1.2" fill="none" class="zz"/>`; }
+    if (type === 'cooler') { const [bx, by] = P(x, y, 20); return box(x - 0.35, y - 0.35, 0.7, 0.7, 20, '#e8e8f0') + `<rect x="${bx - 8}" y="${by - 22}" width="16" height="22" rx="7" fill="#9fd3ff" ${SK}/><ellipse cx="${bx - 3}" cy="${by - 14}" rx="2" ry="5" fill="#ffffff99"/>`; }
+    if (type === 'beanbag') return `<ellipse cx="${px}" cy="${py - 7}" rx="17" ry="11" fill="${shade(c, 1.1)}" ${SK}/><ellipse cx="${px - 5}" cy="${py - 12}" rx="6" ry="3" fill="#ffffff55"/>`;
+    return '';
+  }
+  function wallItem(type, ox, oy, slot, c) {
+    const [w, a, b] = slot, on = w === 'L' ? onL : onR, m = (a + b) / 2;
+    if (type === 'whiteboard') {
+      const line = (z1, z2, col) => { const p1 = w === 'L' ? P(ox, oy + a + 0.3, z1) : P(ox + a + 0.3, oy, z1), p2 = w === 'L' ? P(ox, oy + b - 0.3, z2) : P(ox + b - 0.3, oy, z2); return `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`; };
+      return on(ox, oy, a, b, 18, 46, '#fbfbf7', SK) + line(38, 40, c) + line(32, 30, '#3a7bd5') + line(25, 27, '#a29cb0');
+    }
+    if (type === 'poster') return on(ox, oy, a + 0.2, b - 0.2, 20, 48, shade(c, 1.35), SK) + on(ox, oy, a + 0.4, b - 0.4, 30, 42, c) + on(ox, oy, a + 0.4, m, 24, 26, '#2b2833');
+    if (type === 'clock') {
+      const [cx, cy] = w === 'L' ? P(ox, oy + m, 38) : P(ox + m, oy, 38);
+      return `<ellipse cx="${cx}" cy="${cy}" rx="9" ry="10" fill="#fff" stroke="#2b2833" stroke-width="2"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 6}" stroke="#2b2833" stroke-width="1.8"/><line x1="${cx}" y1="${cy}" x2="${cx + 4}" y2="${cy + 2}" stroke="${c}" stroke-width="1.8"/>`;
+    }
+    return '';
+  }
+  function roomItems(r, ox, oy, wall) {
+    let s = '', f = 0, k = 0;
+    const out = [];
+    for (const t of r.items || []) {
+      const it = OA.ITEMS[t]; if (!it) continue;
+      if (it.wall) { if (wall && k < WALL.length) s += wallItem(t, ox, oy, WALL[k], r.color); k++; }
+      else { if (!wall && f < FLOOR.length) out.push([t, ox + FLOOR[f][0], oy + FLOOR[f][1]]); f++; }
+    }
+    out.sort((p, q) => p[1] + p[2] - (q[1] + q[2])).forEach(([t, x, y]) => { s += floorItem(t, x, y, r.color); });
     return s;
   }
 
@@ -146,7 +216,7 @@
       s += poly([P(ox, oy), P(ox, oy + S), P(ox, oy + S, H), P(ox, oy, H)], 'var(--wallL)', SK);
       s += onR(ox, oy, 0, S, 0, 6, c) + onL(ox, oy, 0, S, 0, 6, c);
       s += poly([P(ox, oy, H), P(ox + S, oy, H), P(ox + S, oy - 0.4, H), P(ox - 0.4, oy - 0.4, H), P(ox - 0.4, oy + S, H), P(ox, oy + S, H)], shade(c, 0.7), SK);
-      s += furniture(r, ox, oy);
+      s += furniture(r, ox, oy) + roomItems(r, ox, oy, true);
       const [sx, sy] = P(ox, oy, H + 26), w = Math.max(60, String(r.name).length * 9.6 + 22);
       s += `<g class="sign"><rect x="${sx - w / 2}" y="${sy - 13}" width="${w}" height="26" rx="5" fill="${esc(c)}" stroke="#2b2833" stroke-width="2"/><text x="${sx}" y="${sy + 5}" text-anchor="middle">${esc(r.name)}</text></g>`;
       const mine = state.bots.filter((b) => b.room === r.id);
@@ -157,6 +227,7 @@
         const cushion = b.status === 'done' ? `<ellipse cx="0" cy="2" rx="17" ry="7" fill="${shade(c, 1.45)}" stroke="#2b2833" stroke-width="1.5"/>` : '';
         s += `<g class="bot${b.id === sel ? ' sel' : ''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.name)}, ${OA.STATUS[b.status]?.label || ''}" transform="translate(${px},${py})"><title>${esc(b.name)}</title><ellipse class="ring" cx="0" cy="1" rx="20" ry="9"/><ellipse cx="0" cy="2" rx="13" ry="5" fill="#0003"/>${cushion}<g class="${b.status === 'work' ? 'bob' : ''}">${OA.character(look, b.status === 'done', st.emblem)}${statusTop(b.status, top)}</g></g>`;
       });
+      s += roomItems(r, ox, oy, false);
       html += s + '</g>';
       boxes[r.id] = [P(ox, oy + S)[0] - 20, P(ox, oy, H + 50)[1], S * 44 + 40, P(ox + S, oy + S, -14)[1] - P(ox, oy, H + 50)[1] + 10];
     });

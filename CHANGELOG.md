@@ -4,6 +4,16 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Things for your rooms: plants, lamps, sofas, bookshelves, coffee machines, water coolers, beanbags, whiteboards, posters and clocks. Add them in Settings › Rooms or ask the office chat ("put a plant and a whiteboard in Research"). The demo rooms come furnished.
+- Desktop: an opt-in notification when a bot from your sessions turns to "Needs you" (Settings › Tell me when a bot needs me).
+- Desktop: tokens used this month by Claude Code and Codex sessions, by room, by tool and by bot, in Settings and on each bot. Counted from the session files on your computer; nothing is sent anywhere.
+
+### Fixed
+
+- Sofas in lounge rooms were drawn black.
+
 ### Changed
 
 - The website moved to https://cubicle-ai.com, and the repository is now github.com/ShakedBraimok/cubicle (old links redirect).

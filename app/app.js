@@ -34,9 +34,9 @@
     const s = empty();
     s.demo = true;
     s.rooms = [
-      { id: 'ra', name: 'Recipe App', color: '#3a7bd5', theme: 'factory' },
-      { id: 'tj', name: 'Trip to Japan', color: '#e39a24', theme: 'lounge' },
-      { id: 'bw', name: 'Band Website', color: '#e2574f', theme: 'studio' },
+      { id: 'ra', name: 'Recipe App', color: '#3a7bd5', theme: 'factory', items: ['whiteboard', 'plant', 'coffee'] },
+      { id: 'tj', name: 'Trip to Japan', color: '#e39a24', theme: 'lounge', items: ['poster', 'beanbag', 'plant'] },
+      { id: 'bw', name: 'Band Website', color: '#e2574f', theme: 'studio', items: ['clock', 'lamp', 'bookshelf'] },
     ];
     s.bots = [
       { id: 'b1', room: 'ra', name: 'Login screen spec', status: 'wait', link: 'https://claude.ai/chat/sample-login', note: 'Approve the screen list before it goes on.', updated: ago(3), look: { shape: 'box', acc: 'glasses', accColor: '#2b2833' } },
@@ -193,8 +193,21 @@
       ${b.session
         ? `<div class="f">Status<p class="hint" id="bAuto"><span class="dot" style="background:${OA.STATUS[b.status].c}"></span> ${OA.STATUS[b.status].label}: read from the session on this computer, so it updates by itself.</p></div>`
         : `<div class="f">Status${seg('bStatus', statusMap(), b.status)}<p class="hint">Chats added by link can't be followed yet, so set this yourself. Bots built from your sessions update by themselves.</p></div>`}
+      ${b.session ? `<div class="f">Tokens this month<p class="hint" id="bTokens">${OA.fmtTokens((b.usage && b.usage[OA.monthOf(Date.now())]) || 0)}</p></div>` : ''}
       <label class="f">Note<textarea id="bNote">${esc(b.note || '')}</textarea></label>
       <div class="row"><button class="btn small danger" type="button" data-act="delete">Delete bot</button></div>`;
+  }
+
+  // Tokens this month, read from the session files (desktop only). Link bots have no numbers.
+  function usageHTML() {
+    if (!desktop && !state.bots.some((b) => b.usage)) return '';
+    const u = OA.usageReport(state, OA.monthOf(Date.now()));
+    const bars = (rows, label) => rows.slice(0, 5).map((r) => `<div class="urow"><span>${esc(label(r))}</span><b>${OA.fmtTokens(r.n)}</b><i style="width:${Math.max(2, Math.round((r.n / u.total) * 100))}%"></i></div>`).join('');
+    const body = u.total
+      ? `<p class="utotal"><b>${OA.fmtTokens(u.total)}</b> tokens</p>
+        <div class="usage"><h4>By room</h4>${bars(u.rooms, (r) => r.name)}<h4>By tool</h4>${bars(u.tools, (r) => r.name)}<h4>Busiest bots</h4>${bars(u.bots, (r) => r.name)}</div>`
+      : '<p class="hint">No tokens yet this month from the sessions in your office.</p>';
+    return `<h3>Tokens this month</h3><div id="usage">${body}</div><p class="hint">Counted from the Claude Code and Codex session files on this computer: new input and output, without cached reads. Chats added by link aren't counted.</p>`;
   }
 
   function settingsHTML() {
@@ -206,15 +219,16 @@
         <select class="tEmblem" aria-label="${esc(name)} emblem">${Object.entries(OA.EMBLEMS).map(([k, v]) => `<option value="${k}"${k === (em.type || 'none') ? ' selected' : ''}>${v}</option>`).join('')}</select>
         ${em.type === 'image' ? `<label class="btn small">Upload<input type="file" class="tImage" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>` : `<input type="color" class="tEmColor" value="${esc(em.color || '#ffffff')}" aria-label="${esc(name)} emblem colour">`}</div>`;
     }).join('');
-    return `<h3>Chat model</h3>${seg('sProvider', Object.fromEntries(Object.entries(OA.PROVIDERS).map(([k, v]) => [k, v.label])), s.provider)}
+    return `${usageHTML()}<h3>Chat model</h3>${seg('sProvider', Object.fromEntries(Object.entries(OA.PROVIDERS).map(([k, v]) => [k, v.label])), s.provider)}
       <label class="f">Model<input type="text" id="sModel" value="${esc(s.models[s.provider] || p.model)}"></label>
       <label class="f">API key<input type="password" id="sKey" autocomplete="off" placeholder="${esc(p.keyHint)}" value="${esc(s.keys[s.provider] || '')}"></label>
       <p class="hint">Your key stays in this browser and is sent only to ${esc(p.label)}. ChatGPT goes through OpenRouter, because OpenAI doesn't accept calls straight from a browser.</p>
       <h3>Bot types</h3>
       <p class="hint">Each kind of chat gets its own colour and emblem. Cubicle ships no company logos; choose “My image” to upload your own.</p>
       ${typeRows}
-      <h3>Office</h3><label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
-      <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
+      <h3>Office</h3>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
+      <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>
+        <div class="items" data-room="${esc(r.id)}">${(r.items || []).filter((t) => OA.ITEMS[t]).map((t, i) => `<button type="button" class="item" data-act="delitem" data-i="${i}" aria-label="Remove ${esc(OA.ITEMS[t].label)}">${esc(OA.ITEMS[t].label)} <span aria-hidden="true">×</span></button>`).join('')}<select class="addItem" aria-label="Add something to ${esc(r.name)}"><option value="">+ Add a thing…</option>${Object.entries(OA.ITEMS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
       <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}<button class="btn small" type="button" data-act="demo">Load demo</button><button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
 
@@ -226,7 +240,7 @@
       if (!room) return null;
       const b = { id: uid('b'), room: room.id, name: a.name || 'New bot', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: a.updated || new Date().toISOString(), look: a.look || {} };
       if (a.kind) b.kind = a.kind;
-      if (a.session) { b.session = a.session; b.resume = a.resume || ''; }
+      if (a.session) { b.session = a.session; b.resume = a.resume || ''; if (a.usage) b.usage = a.usage; }
       state.bots.push(b); return 'Added bot: ' + b.name;
     }
     if (a.type === 'update_bot') {
@@ -242,6 +256,13 @@
     if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
     if (a.type === 'add_room') { const r = { id: a.id && !roomOf(a.id) ? String(a.id) : uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }
     if (a.type === 'update_room') { const r = findRoom(a.id); if (!r) return null; ['name', 'color'].forEach((k) => { if (ch[k]) r[k] = ch[k]; }); if (OA.THEMES[ch.theme]) r.theme = ch.theme; return 'Updated room: ' + r.name; }
+    if (a.type === 'add_item' || a.type === 'remove_item') {
+      const r = findRoom(a.room); if (!r) return null;
+      const n = Math.max(1, Math.min(7, parseInt(a.count, 10) || 1));
+      let res = null;
+      for (let k = 0; k < n; k++) { res = a.type === 'add_item' ? OA.addItem(r, a.item) : OA.removeItem(r, a.item); if (!res.ok) break; }
+      return res && (res.ok || n === 1) ? res.msg : (res ? res.msg : null);
+    }
     if (a.type === 'remove_room') { const r = findRoom(a.id); if (!r) return null; state.rooms = state.rooms.filter((x) => x !== r); state.bots = state.bots.filter((b) => b.room !== r.id); return 'Removed room: ' + r.name; }
     if (a.type === 'update_type') {
       const name = Object.keys(state.types).find((k) => k.toLowerCase() === String(a.name || '').toLowerCase()); if (!name) return null;
@@ -313,7 +334,19 @@
     $('emptyOffice').querySelector('.row').insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-act="scan">Build from my sessions</button>');
     $('emptyOffice').querySelector('[data-act=room]').classList.remove('primary');
     // Keep bots that came from local sessions up to date.
-    const refresh = async () => { try { if (OA.refreshFromSessions(state, await invoke('local_sessions'))) { save(); render(); } } catch (e) { /* ignore */ } };
+    const refresh = async () => {
+      try {
+        const before = Object.fromEntries(state.bots.map((b) => [b.id, b.status]));
+        if (!OA.refreshFromSessions(state, await invoke('local_sessions'))) return;
+        save(); render();
+        if (state.settings.notify) {
+          for (const b of OA.turnedToWait(before, state.bots)) {
+            const room = state.rooms.find((r) => r.id === b.room);
+            invoke('plugin:notification|notify', { options: { title: `${b.name} needs you`, body: [kindOf(b), room && room.name].filter(Boolean).join(' · ') } }).catch(() => {});
+          }
+        }
+      } catch (e) { /* ignore */ }
+    };
     refresh(); setInterval(refresh, 15000);
     // Links open in the user's browser, not inside the app window.
     document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { e.preventDefault(); openLink(a.href); } });
@@ -364,6 +397,16 @@
     if (t.id === 'sModel') s.models[s.provider] = t.value.trim();
     if (t.id === 'sKey') s.keys[s.provider] = t.value.trim();
     if (t.id === 'sOffice') state.office = t.value.trim() || state.office;
+    if (t.id === 'sNotify') {
+      s.notify = t.checked;
+      if (t.checked) invoke('plugin:notification|request_permission').then((p) => { if (p === 'denied') { s.notify = false; t.checked = false; save(); alertRow(t.parentElement, 'Notifications are turned off for Cubicle in your system settings.'); } }).catch(() => {});
+    }
+    if (t.classList.contains('addItem') && t.value) {
+      const r = roomOf(t.closest('[data-room]').dataset.room), res = OA.addItem(r, t.value);
+      if (!res.ok) alertRow(t.parentElement, res.msg);
+      else { save(); render(); renderTab(); }
+      return;
+    }
     const row = t.closest('[data-room]');
     if (row && ui.tab === 'settings') { const r = roomOf(row.dataset.room); if (t.classList.contains('rName')) r.name = t.value.trim() || r.name; if (t.classList.contains('rColor')) r.color = t.value; if (t.classList.contains('rTheme')) r.theme = t.value; }
     const trow = t.closest('[data-type]');
@@ -404,6 +447,7 @@
     if (act === 'scan') scan();
     if (act === 'delete' && b) { state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
     if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
+    if (act === 'delitem') { const r = roomOf(btn.closest('[data-room]').dataset.room); r.items.splice(+btn.dataset.i, 1); save(); render(); renderTab(); }
     if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
     if (act === 'copy') { const { settings, chat, ...data } = state; navigator.clipboard?.writeText(JSON.stringify(data, null, 2)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
     if (act === 'demo') { const keep = state.settings; state = demo(); state.settings = keep; ui.sel = null; ui.room = 'all'; save(); render(); }
