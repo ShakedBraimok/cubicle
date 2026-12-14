@@ -8,7 +8,7 @@ Read `docs/CONTEXT.md` first: it holds the idea, the decisions and the open ques
 - All state lives in one object saved to localStorage (`cubicle.v1`). Keep old saved data loading when the shape changes.
 - User text (names, notes, links) is always escaped before it goes into HTML or SVG.
 - API keys stay in the user's browser and are sent only to the provider they belong to.
-- The UI is English only, left-to-right.
+- Everything in the project is English only: UI, code, docs, commit messages and images (screenshots included). The UI is left-to-right.
 - The office starts empty: rooms, colours and characters are the user's to design. Sample content lives only in the demo office (Settings › Load demo).
 - Bot types (ChatGPT, Claude, Gemini...) are found from the link and each has a colour and an emblem. Never ship company logos; users may upload their own image per type.
 - The office look is our own. Do not copy other agent-office designs.
