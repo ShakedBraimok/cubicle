@@ -127,3 +127,10 @@ dialog h2{margin:0;font-size:22px}
 .swatches .typec{color:#fff;font-weight:700;font-size:14px}
 .detect svg{width:26px;height:30px;vertical-align:middle}
 .emptyOffice .row{justify-content:center}
+
+/* Plan: build the office from local sessions */
+.plan{list-style:none;margin:6px 0;padding:0;display:grid;gap:8px;max-height:46vh;overflow:auto}
+.plan li{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel)}
+.plan label{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}
+.pTitles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pTitles span{font-size:12px;background:var(--soft);border-radius:8px;padding:2px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

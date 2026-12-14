@@ -24,6 +24,7 @@
     Grok: { color: '#3b3f4e', emblem: { type: 'slash', color: '#ffffff' } },
     Perplexity: { color: '#20808d', emblem: { type: 'ring', color: '#ffffff' } },
     Copilot: { color: '#6b5bd6', emblem: { type: 'dot', color: '#ffffff' } },
+    Codex: { color: '#3d4a5c', emblem: { type: 'ring', color: '#9fe7d0' } },
     Other: { color: '#8a8395', emblem: { type: 'none', color: '#ffffff' } },
   });
 
@@ -67,6 +68,12 @@
   state.types = Object.assign(DEFAULT_TYPES(), state.types);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage off */ } };
 
+  // ---------- desktop (Tauri) ----------
+  // The same page runs in the browser and in the desktop app; only the desktop app can read local sessions.
+  const invoke = window.__TAURI__?.core?.invoke;
+  const desktop = typeof invoke === 'function';
+  const openLink = (url) => (desktop ? invoke('plugin:opener|open_url', { url }) : window.open(url, '_blank', 'noopener'));
+
   const ui = { room: 'all', filter: 'all', sel: null, tab: 'chat', busy: false };
   let views = { all: [0, 0, 1, 1], rooms: {} }, vb = null, raf = 0;
   const svg = $('map');
@@ -74,10 +81,12 @@
   const roomOf = (id) => state.rooms.find((r) => r.id === id);
   const findRoom = (v) => state.rooms.find((r) => r.id === v || r.name.toLowerCase() === String(v || '').toLowerCase());
   const botOf = (id) => state.bots.find((b) => b.id === id);
+  // A bot's type: set when it came from a local session, otherwise found from its link.
+  const kindOf = (b) => (b.kind && state.types[b.kind] ? b.kind : typeOf(b.link));
   const typeStyle = (name) => state.types[name] || state.types.Other;
   // The look of one bot: its type's colour and emblem, then whatever the user set on the bot itself.
   function styleOf(b) {
-    const t = typeStyle(typeOf(b.link));
+    const t = typeStyle(kindOf(b));
     const look = Object.assign({ color: t.color }, b.look);
     return { look, emblem: b.look?.emblem === 'none' ? null : t.emblem };
   }
@@ -112,11 +121,11 @@
   function renderCard() {
     const c = $('card'), b = botOf(ui.sel);
     if (!b) { c.classList.remove('on'); return; }
-    const r = roomOf(b.room), st = OA.STATUS[b.status], ty = typeOf(b.link), tc = typeStyle(ty).color;
+    const r = roomOf(b.room), st = OA.STATUS[b.status], ty = kindOf(b), tc = typeStyle(ty).color;
     c.innerHTML = `<button class="x" type="button" data-act="close" aria-label="Close">×</button>
       <div class="row"><span class="tag" style="background:${esc(r?.color)}">${esc(r?.name)}</span><span class="tag" style="background:${st.c}">${st.label}</span><span class="tag" style="background:${esc(tc)}">${esc(ty)}</span><span class="when">${when(b.updated)}</span></div>
       <h2>${esc(b.name)}</h2>${b.note ? `<p>${esc(b.note)}</p>` : ''}
-      <div class="row">${b.link ? `<a class="go" href="${esc(b.link)}" target="_blank" rel="noopener">Open chat</a>` : ''}<button class="btn small" type="button" data-act="edit">Edit</button></div>`;
+      <div class="row">${b.link ? `<a class="go" href="${esc(b.link)}" target="_blank" rel="noopener">Open chat</a>` : ''}${b.resume ? `<button class="btn small" type="button" data-act="resume" title="${esc(b.resume)}">Copy resume command</button>` : ''}<button class="btn small" type="button" data-act="edit">Edit</button></div>`;
     c.classList.add('on');
   }
 
@@ -127,7 +136,7 @@
     const ord = { wait: 0, work: 1, sched: 2, done: 3 };
     const rows = state.bots.filter((b) => (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room))
       .sort((a, b) => ord[a.status] - ord[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0));
-    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].label} · ${esc(typeOf(b.link))} · ${when(b.updated)}</span></div></button>`).join('')
+    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].label} · ${esc(kindOf(b))} · ${when(b.updated)}</span></div></button>`).join('')
       : `<p class="empty">${state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
   }
 
@@ -156,7 +165,7 @@
   function botHTML() {
     const b = botOf(ui.sel);
     if (!b) return `<p class="empty">Pick a bot in the office to edit it.</p>${state.rooms.length ? '<button class="btn primary" type="button" data-act="new">+ New bot</button>' : ''}`;
-    const L = styleOf(b).look, ty = typeOf(b.link), own = !!b.look?.color;
+    const L = styleOf(b).look, ty = kindOf(b), own = !!b.look?.color;
     return `<div class="preview">${charSvg(b, false, '-24 -46 48 54')}<div><b>${esc(b.name)}</b><div class="when">${esc(ty)} bot</div></div></div>
       <div class="f">Body${seg('lShape', OA.SHAPES, L.shape || 'blob')}</div>
       <div class="f">Colour${swatches('lColor', COLORS, own ? L.color : '', `<button type="button" class="typec" data-v="type" style="background:${esc(typeStyle(ty).color)}" aria-pressed="${!own}" title="Use the ${esc(ty)} colour">${esc(ty[0])}</button>`)}</div>
@@ -192,7 +201,7 @@
       ${typeRows}
       <h3>Office</h3><label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
       <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
-      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label><button class="btn small" type="button" data-act="demo">Load demo</button><button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
+      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}<button class="btn small" type="button" data-act="demo">Load demo</button><button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
 
   // ---------- actions (shared by the UI and the chat) ----------
@@ -201,7 +210,9 @@
     if (a.type === 'add_bot') {
       const room = findRoom(a.room) || state.rooms[0];
       if (!room) return null;
-      const b = { id: uid('b'), room: room.id, name: a.name || 'New bot', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: new Date().toISOString(), look: a.look || {} };
+      const b = { id: uid('b'), room: room.id, name: a.name || 'New bot', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: a.updated || new Date().toISOString(), look: a.look || {} };
+      if (a.kind) b.kind = a.kind;
+      if (a.session) { b.session = a.session; b.resume = a.resume || ''; }
       state.bots.push(b); return 'Added bot: ' + b.name;
     }
     if (a.type === 'update_bot') {
@@ -213,7 +224,7 @@
       b.updated = new Date().toISOString(); return 'Updated: ' + b.name;
     }
     if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
-    if (a.type === 'add_room') { const r = { id: uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }
+    if (a.type === 'add_room') { const r = { id: a.id && !roomOf(a.id) ? String(a.id) : uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }
     if (a.type === 'update_room') { const r = findRoom(a.id); if (!r) return null; ['name', 'color'].forEach((k) => { if (ch[k]) r[k] = ch[k]; }); if (OA.THEMES[ch.theme]) r.theme = ch.theme; return 'Updated room: ' + r.name; }
     if (a.type === 'remove_room') { const r = findRoom(a.id); if (!r) return null; state.rooms = state.rooms.filter((x) => x !== r); state.bots = state.bots.filter((b) => b.room !== r.id); return 'Removed room: ' + r.name; }
     if (a.type === 'update_type') {
@@ -263,6 +274,36 @@
     form.dataset.kind = 'room'; dlg.showModal();
   }
 
+  // ---------- build from local sessions (desktop) ----------
+  let plan = null, sessions = [];
+  async function scan() {
+    try { sessions = await invoke('local_sessions'); } catch (e) { sessions = []; }
+    openPlan(6);
+  }
+  function openPlan(perRoom) {
+    plan = OA.buildPlan(sessions, state, perRoom);
+    const found = sessions.length, n = plan.rooms.length;
+    form.innerHTML = `<h2>Build from my sessions</h2>
+      ${n ? `<p class="hint">Found ${found} ${found === 1 ? 'session' : 'sessions'} from Claude Code and Codex on this computer. Each project folder becomes a room. Untick what you don't want.</p>
+      <label class="f">Bots per room (newest first)<input type="number" id="pPer" min="1" max="50" value="${perRoom}"></label>
+      <ul class="plan">${plan.rooms.map((r, i) => `<li><label><input type="checkbox" class="pRoom" value="${esc(r.key)}"${i < 8 ? ' checked' : ''}>
+        <b>${esc(r.name)}</b> <span class="hint">${r.existing ? 'existing room' : 'new room'} · ${r.sessions.length} of ${r.total} sessions</span></label>
+        <div class="pTitles">${r.sessions.slice(0, 3).map((s) => `<span dir="auto">${esc(s.title)}</span>`).join('')}${r.sessions.length > 3 ? `<span>+${r.sessions.length - 3} more</span>` : ''}</div></li>`).join('')}</ul>`
+      : `<p class="hint">${found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
+      <p class="hint">Sessions are only read on this computer. Nothing is uploaded.</p>
+      <div class="end">${n ? '<button class="btn primary" type="submit">Build office</button>' : ''}<button class="btn" type="button" data-act="cancel">${n ? 'Cancel' : 'Close'}</button></div>`;
+    form.dataset.kind = 'plan'; if (!dlg.open) dlg.showModal();
+  }
+  if (desktop) {
+    $('emptyOffice').querySelector('.row').insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-act="scan">Build from my sessions</button>');
+    $('emptyOffice').querySelector('[data-act=room]').classList.remove('primary');
+    // Keep bots that came from local sessions up to date.
+    const refresh = async () => { try { if (OA.refreshFromSessions(state, await invoke('local_sessions'))) { save(); render(); } } catch (e) { /* ignore */ } };
+    refresh(); setInterval(refresh, 60000);
+    // Links open in the user's browser, not inside the app window.
+    document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { e.preventDefault(); openLink(a.href); } });
+  }
+
   // ---------- events ----------
   const select = (id) => { ui.sel = id; render(); };
   const setLook = (b, patch) => { b.look = Object.assign({}, b.look, patch); Object.keys(b.look).forEach((k) => b.look[k] === undefined && delete b.look[k]); };
@@ -279,11 +320,13 @@
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'close') select(null);
     if (a === 'edit') { ui.tab = 'bot'; renderTab(); }
+    if (a === 'resume') { const btn = e.target.closest('button'), b = botOf(ui.sel); navigator.clipboard?.writeText(b.resume).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = b.resume; }); }
   });
   $('emptyOffice').addEventListener('click', (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'room') openAddRoom();
     if (a === 'demo') { state = demo(); save(); render(); }
+    if (a === 'scan') scan();
   });
   document.querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) { ui.tab = t.dataset.tab; renderTab(); } });
   $('addBot').addEventListener('click', openAddBot);
@@ -342,6 +385,7 @@
     }
     const act = btn.dataset.act;
     if (act === 'new') openAddBot();
+    if (act === 'scan') scan();
     if (act === 'delete' && b) { state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
     if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
     if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
@@ -351,6 +395,7 @@
   });
 
   form.addEventListener('input', (e) => {
+    if (e.target.id === 'pPer') { const v = +e.target.value; if (v >= 1 && v <= 50) { const keep = new Set([...form.querySelectorAll('.pRoom:checked')].map((x) => x.value)); openPlan(v); form.querySelectorAll('.pRoom').forEach((x) => { x.checked = keep.has(x.value); }); } return; }
     if (e.target.id !== 'nLink') return;
     const v = e.target.value.trim(), ty = typeOf(v), t = typeStyle(ty);
     $('nDetect').innerHTML = v ? `<svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character({ color: t.color }, false, t.emblem)}</svg> Detected: <b>${esc(ty)}</b>` : 'Paste a link from ChatGPT, Claude, Gemini or any other tool.';
@@ -363,7 +408,11 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const pick = (id) => form.querySelector(`#${id} [aria-pressed=true]`)?.dataset.v;
-    if (form.dataset.kind === 'bot') {
+    if (form.dataset.kind === 'plan') {
+      const pick = new Set([...form.querySelectorAll('.pRoom:checked')].map((x) => x.value));
+      OA.planActions(plan, pick, state).forEach(apply);
+      ui.room = 'all'; ui.sel = null;
+    } else if (form.dataset.kind === 'bot') {
       const link = $('nLink').value.trim(), ty = typeOf(link);
       apply({ type: 'add_bot', link, name: $('nName').value.trim() || (ty !== 'Other' ? ty + ' chat' : 'New bot'), room: $('nRoom').value, status: pick('nStatus') || 'wait' });
       ui.sel = state.bots[state.bots.length - 1].id;

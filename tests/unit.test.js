@@ -1,0 +1,108 @@
+// Unit tests for the pure parts of the app: run with `npm test`.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Load the browser scripts into one sandbox, as the page does.
+function load() {
+  const ctx = { window: {}, console };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  for (const f of ['office.js', 'llm.js', 'plan.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), ctx, { filename: f });
+  }
+  return ctx.window.OA;
+}
+const OA = load();
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+const S = (id, project, title, mins, status = 'done', tool = 'Claude Code') => ({
+  tool, id, title, project, cwd: '/w/' + project, updated_ms: Date.now() - mins * 60000, status, resume: 'claude --resume ' + id,
+});
+
+test('esc escapes everything that could break HTML or SVG', () => {
+  assert.equal(OA.esc(`<a href="x" onclick='y'>&</a>`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
+  assert.equal(OA.esc(undefined), '');
+});
+
+test('parseReply reads JSON, even when wrapped in prose', () => {
+  assert.deepEqual(plain(OA.parseReply('Sure! {"reply":"ok","actions":[{"type":"add_room","name":"X"}]} thanks')),
+    { reply: 'ok', actions: [{ type: 'add_room', name: 'X' }] });
+  assert.deepEqual(plain(OA.parseReply('just text')), { reply: 'just text', actions: [] });
+  assert.deepEqual(plain(OA.parseReply('{broken')), { reply: '{broken', actions: [] });
+  assert.deepEqual(plain(OA.parseReply('{"reply":"x","actions":"nope"}')), { reply: 'x', actions: [] });
+});
+
+test('the system prompt carries the office', () => {
+  const p = OA.systemPrompt({ office: 'HQ', rooms: [{ id: 'r1', name: 'Research', color: '#000', theme: 'lounge' }], bots: [], types: {} });
+  assert.match(p, /Research/);
+  assert.match(p, /add_bot/);
+});
+
+test('every provider has a label, a default model and a call', () => {
+  for (const [k, p] of Object.entries(OA.PROVIDERS)) {
+    assert.ok(p.label && p.model && typeof p.call === 'function', k);
+  }
+});
+
+test('buildPlan groups by project, biggest first, newest sessions kept', () => {
+  const sessions = [S('a', 'shop', 'A', 5), S('b', 'shop', 'B', 1), S('c', 'shop', 'C', 9), S('d', 'blog', 'D', 2)];
+  const plan = OA.buildPlan(sessions, { rooms: [], bots: [] }, 2);
+  assert.deepEqual(plain(plan.rooms.map((r) => [r.name, r.total, r.sessions.map((s) => s.id)])), [['shop', 3, ['b', 'a']], ['blog', 1, ['d']]]);
+});
+
+test('buildPlan skips sessions already in the office and reuses rooms by name', () => {
+  const state = { rooms: [{ id: 'r9', name: 'Shop' }], bots: [{ id: 'x', session: 'a' }] };
+  const plan = OA.buildPlan([S('a', 'shop', 'A', 5), S('b', 'shop', 'B', 1), { bad: true }, null], state, 6);
+  assert.equal(plan.rooms.length, 1);
+  assert.equal(plan.rooms[0].existing, 'r9');
+  assert.equal(plan.rooms[0].name, 'Shop');
+  assert.deepEqual(plain(plan.rooms[0].sessions.map((s) => s.id)), ['b']);
+});
+
+test('planActions only builds ticked rooms and keeps session details', () => {
+  const plan = OA.buildPlan([S('a', 'shop', 'Fix cart', 5, 'work'), S('d', 'blog', 'D', 2, 'done', 'Codex')], { rooms: [], bots: [] }, 6);
+  const acts = OA.planActions(plan, new Set(['shop']), { rooms: [] });
+  assert.equal(acts.length, 2);
+  assert.equal(acts[0].type, 'add_room');
+  assert.equal(acts[0].name, 'shop');
+  assert.equal(acts[1].type, 'add_bot');
+  assert.equal(acts[1].room, acts[0].id);
+  assert.equal(acts[1].kind, 'Claude Code');
+  assert.equal(acts[1].session, 'a');
+  assert.equal(acts[1].status, 'work');
+  assert.equal(acts[1].resume, 'claude --resume a');
+  // The same session always gets the same look.
+  assert.deepEqual(plain(acts[1].look), plain(OA.planActions(plan, new Set(['shop']), { rooms: [] })[1].look));
+});
+
+test('refreshFromSessions updates status and time, keeps what the user set', () => {
+  const state = { bots: [
+    { id: '1', session: 'a', status: 'work', updated: '' },
+    { id: '2', session: 'b', status: 'wait', updated: '' },
+    { id: '3', status: 'work', updated: '' },
+  ] };
+  const n = OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done'), S('b', 'p', 'B', 60, 'done')]);
+  assert.equal(n, 2);
+  assert.equal(state.bots[0].status, 'done');
+  assert.equal(state.bots[1].status, 'wait', 'a status the user chose is kept');
+  assert.equal(state.bots[2].status, 'work', 'bots without a session are left alone');
+  assert.equal(OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done')]), 0);
+});
+
+test('characters render as SVG for every shape, eye and accessory', () => {
+  for (const shape of Object.keys(OA.SHAPES)) for (const eyes of Object.keys(OA.EYES)) for (const acc of Object.keys(OA.ACCS)) {
+    const out = OA.character({ shape, eyes, acc, color: '#123456' }, false, null);
+    assert.match(out, /<(path|circle|rect|ellipse)/);
+    assert.doesNotMatch(out, /undefined|NaN/);
+  }
+});
+
+test('an image emblem only accepts data: images', () => {
+  const ok = OA.character({}, false, { type: 'image', src: 'data:image/png;base64,AAAA' });
+  const bad = OA.character({}, false, { type: 'image', src: 'javascript:alert(1)' });
+  assert.match(ok, /data:image\/png/);
+  assert.doesNotMatch(bad, /javascript:/);
+});

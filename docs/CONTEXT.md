@@ -34,7 +34,11 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
 8. **English only.** The whole UI is in English, left to right.
 9. **The user designs the office.** It starts empty: rooms, colours and characters are all the user's choice. A demo office can be loaded from the empty screen or Settings.
 10. **A look per bot type.** Each kind of chat (ChatGPT, Claude, Claude Code, Gemini, Grok, Perplexity, Copilot, Other) is detected from its link and gets its own colour and emblem. Cubicle ships no company logos, since those are trademarks; users can upload their own image per type, stored only in their browser.
-11. **Desktop later, optional.** A light wrapper (Tauri) can come after the web version, mainly to get around providers that block browser calls.
+11. **A desktop app, built from the same page.** Tauri 2 wraps `app/` as it is: no local server, no Electron. The desktop adds one thing, the Rust command `local_sessions`. It reads the Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) session files and returns a short summary of each: title, project folder, time, status and resume command. Nothing leaves the computer. The browser version keeps working without it.
+12. **Show a plan before building.** "Build from my sessions" groups sessions by project folder and shows the rooms to be made, each with its newest sessions. The user ticks rooms and picks how many bots per room, and only then is the office built. A later scan offers only sessions that are not in the office yet, and bots linked to a session get their status refreshed every minute.
+13. **Linux is a first-class target.** Every release ships AppImage, .deb and .rpm for x86_64 and ARM64, next to the macOS .dmg (Apple silicon and Intel) and the Windows installer.
+14. **A release is a GitHub Release.** Pushing a `v*` tag runs the tests, builds every platform and publishes a GitHub Release. Each file is also uploaded under a fixed name (for example `Cubicle-mac-arm64.dmg`), so a landing page can link to `releases/latest/download/<name>` and never needs updating.
+15. **Tests run on every push.** Unit tests (Node), browser tests (Playwright, with the LLM and the desktop bridge mocked), and Rust tests, fmt and clippy.
 
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 
@@ -61,5 +65,9 @@ Built in public by Hila Shmuel: a Show HN post (reported 374 stars in two days, 
 The working name was OfficeAI, dropped because it suggests Microsoft Office. open-space.ai was also dropped: OpenSpace (openspace.ai) is an existing company. The project is now **Cubicle**, published at github.com/ShakedBraimok/cucbile.
 
 ## Open questions
+
+- Mac signing and notarisation need an Apple Developer account ($99 a year). Until then the Mac app shows a Gatekeeper warning on first open.
+- Landing page: planned by the user, linking to the fixed-name downloads.
+- Reading Claude.ai and ChatGPT conversations: possible later by signing in inside the desktop app, or from their data exports.
 
 - Final default models per provider (the user can always change them in settings).

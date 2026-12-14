@@ -49,6 +49,24 @@ const out = (n) => path.resolve(__dirname, '../docs/screenshots', n);
   await m.waitForTimeout(600);
   await m.screenshot({ path: out('5-mobile.png') });
 
+  // The desktop plan screen, with sample sessions standing in for the desktop bridge.
+  const h = 3.6e6, t = Date.now();
+  const sample = [
+    ['shop-api', 'Fix the checkout total rounding', 0.02, 'work'], ['shop-api', 'Add coupon codes to the cart', 3], ['shop-api', 'Write tests for refunds', 26],
+    ['shop-api', 'Upgrade the payment SDK', 50], ['landing-page', 'Hero section copy, three options', 1], ['landing-page', 'Make the pricing table responsive', 30],
+    ['course-builder', 'Lesson 4 quiz generator', 5], ['course-builder', 'Export slides to PDF', 70], ['infra', 'Terraform for the staging cluster', 9],
+  ].map(([project, title, hrs, status], i) => ({ tool: i % 4 === 3 ? 'Codex' : 'Claude Code', id: 's' + i, title, project, cwd: '/work/' + project, updated_ms: t - hrs * h, status: status || 'done', resume: 'claude --resume s' + i }));
+  const d = await browser.newPage({ viewport: { width: 1440, height: 980 }, deviceScaleFactor: 2 });
+  d.on('pageerror', (e) => errors.push('desktop: ' + e.message));
+  await d.addInitScript((list) => { window.__TAURI__ = { core: { invoke: async (c) => (c === 'local_sessions' ? list : null) } }; }, sample);
+  await d.goto(url);
+  await d.click('#emptyOffice [data-act=scan]');
+  await d.waitForTimeout(300);
+  await d.screenshot({ path: out('6-build-from-sessions.png') });
+  await d.click('#dlgForm button[type=submit]');
+  await d.waitForTimeout(800);
+  await d.screenshot({ path: out('7-built-office.png') });
+
   console.log(errors.length ? errors : 'no page errors');
   await browser.close();
 })();

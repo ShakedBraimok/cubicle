@@ -1,0 +1,115 @@
+// Browser tests: open app/index.html from disk in Chromium and click through it.
+// Run with `npm run test:e2e`. No network: LLM replies and the desktop bridge are mocked.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const URL = 'file://' + path.join(__dirname, '..', 'app', 'index.html');
+let browser;
+test.before(async () => { browser = await chromium.launch(); });
+test.after(async () => { await browser?.close(); });
+
+// A fresh page; fails the test on any page error.
+async function open(t, init) {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  if (init) await page.addInitScript(init.fn, init.arg);
+  await page.goto(URL);
+  t.after(async () => { await ctx.close(); assert.deepEqual(errors, [], 'page errors'); });
+  return page;
+}
+
+test('starts with an empty office', async (t) => {
+  const page = await open(t);
+  await page.locator('#emptyOffice').waitFor();
+  assert.equal(await page.locator('#emptyOffice [data-act=scan]').count(), 0, 'no desktop button in the browser');
+  assert.match(await page.locator('#counts').textContent(), /0 rooms · 0 bots/);
+});
+
+test('the demo office loads and filters work', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  assert.equal(await page.locator('#list .chip').count(), 12);
+  await page.click('#f-wait');
+  assert.equal(await page.locator('#list .chip').count(), 3);
+  await page.click('#room-sf');
+  assert.equal(await page.locator('#room-sf').getAttribute('aria-pressed'), 'true');
+});
+
+test('add a room, then a bot whose type comes from its link', async (t) => {
+  const page = await open(t);
+  await page.click('#addRoom');
+  await page.fill('#rnName', 'Research');
+  await page.click('#dlgForm button[type=submit]');
+  await page.click('#addBot');
+  await page.fill('#nLink', 'https://gemini.google.com/app/abc');
+  assert.match(await page.locator('#nDetect').textContent(), /Gemini/);
+  await page.fill('#nName', '<b>Market scan</b>');
+  await page.click('#dlgForm button[type=submit]');
+  const card = page.locator('#card');
+  assert.match(await card.textContent(), /<b>Market scan<\/b>/, 'names are shown as text, never as HTML');
+  assert.match(await card.textContent(), /Research/);
+  assert.match(await card.textContent(), /Gemini/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')).bots.length), 1, 'saved');
+});
+
+test('the chat applies what the model sends back', async (t) => {
+  const page = await open(t, {
+    fn: () => { if (!localStorage.getItem('cubicle.v1')) localStorage.setItem('cubicle.v1', JSON.stringify({ settings: { provider: 'anthropic', models: {}, keys: { anthropic: 'test-key' } } })); },
+  });
+  let sent;
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    sent = route.request();
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'Added Studio.', actions: [{ type: 'add_room', name: 'Studio', theme: 'studio' }] }) }] }) });
+  });
+  await page.click('#tab-chat');
+  await page.fill('#chatInput', 'Add a room called Studio');
+  await page.press('#chatInput', 'Enter');
+  await page.locator('#nav button', { hasText: 'Studio' }).waitFor();
+  assert.equal(sent.headers()['x-api-key'], 'test-key', 'the key goes only to its provider');
+  assert.match(await page.locator('#tabbody').textContent(), /Added Studio/);
+});
+
+test('desktop: build the office from local sessions', async (t) => {
+  const now = Date.now();
+  const sessions = [
+    { tool: 'Claude Code', id: 's1', title: 'Fix the checkout', cwd: '/w/shop', project: 'shop', updated_ms: now - 6e4, status: 'work', resume: 'claude --resume s1' },
+    { tool: 'Claude Code', id: 's2', title: 'Add coupons', cwd: '/w/shop', project: 'shop', updated_ms: now - 9e6, status: 'done', resume: 'claude --resume s2' },
+    { tool: 'Codex', id: 's3', title: 'Release notes', cwd: '/w/blog', project: 'blog', updated_ms: now - 5e6, status: 'done', resume: 'codex resume s3' },
+  ];
+  const page = await open(t, {
+    fn: (list) => { window.__TAURI__ = { core: { invoke: async (cmd) => { window.__calls = (window.__calls || []).concat(cmd); return cmd === 'local_sessions' ? list : null; } } }; },
+    arg: sessions,
+  });
+  await page.click('#emptyOffice [data-act=scan]');
+  const items = page.locator('#dlgForm .plan li');
+  assert.equal(await items.count(), 2);
+  assert.match(await items.nth(0).textContent(), /shop.*2 of 2 sessions/s);
+  await items.nth(1).locator('input').uncheck();
+  await page.click('#dlgForm button[type=submit]');
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 2 bots/);
+  assert.equal(await page.locator('#nav button', { hasText: 'shop' }).count(), 1);
+  await page.click('#list .chip >> nth=0');
+  assert.match(await page.locator('#card').textContent(), /Fix the checkout.*Copy resume command/s);
+  assert.match(await page.locator('#card').textContent(), /Claude Code/);
+  // A second scan offers only what is not in the office yet.
+  await page.click('#tab-settings');
+  await page.click('#tabbody [data-act=scan]');
+  assert.equal(await page.locator('#dlgForm .plan li').count(), 1);
+  assert.match(await page.locator('#dlgForm .plan li').textContent(), /blog/);
+});
+
+test('phone layout has no sideways scrolling', async () => {
+  const { devices } = require('playwright');
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  await page.goto(URL);
+  await page.click('#emptyOffice [data-act=demo]');
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await ctx.close();
+  assert.ok(over <= 1, `page is ${over}px wider than the screen`);
+});

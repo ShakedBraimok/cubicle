@@ -15,10 +15,56 @@ Your AIs' cubicles: an open-source, game-like office for all your AI conversatio
 |---|---|
 | ![Character editor](docs/screenshots/2-character-editor.png) | ![Bot types](docs/screenshots/3-bot-types.png) |
 | ![An empty office, ready to design](docs/screenshots/0-empty-office.png) | ![Adding a bot from a link](docs/screenshots/4-add-bot.png) |
+| ![Desktop: the plan built from local sessions](docs/screenshots/6-build-from-sessions.png) | ![Desktop: the office built from the plan](docs/screenshots/7-built-office.png) |
 
-## Run it
+## Download
 
-Open `app/index.html` in a browser. That's it. Click **Load demo office** to look around first.
+The desktop app reads your Claude Code and Codex sessions on your computer and offers to build the office from them: one room per project, one bot per session, shown to you as a plan before anything is created.
+
+| Computer | Download |
+| --- | --- |
+| Mac, Apple silicon (M1 and later) | [Cubicle-mac-arm64.dmg](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-arm64.dmg) |
+| Mac, Intel | [Cubicle-mac-intel.dmg](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-intel.dmg) |
+| Linux, any distribution | [Cubicle-linux-x86_64.AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.AppImage) |
+| Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb) |
+| Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm) |
+| Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm) |
+| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe) |
+
+All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
+
+- **Mac:** the app is not signed yet. The first time, right-click Cubicle in Applications and choose **Open**, or run `xattr -cr /Applications/Cubicle.app`.
+- **Linux AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+
+The session files are only read on your computer. Nothing is uploaded.
+
+## Or run it in the browser
+
+Open `app/index.html` in a browser. That's it. Click **Load demo office** to look around first. The browser version has everything except reading local sessions.
+
+## Develop
+
+```bash
+npm install
+npm test            # unit tests (Node)
+npm run test:e2e    # browser tests (Playwright + Chromium)
+npm run dev         # the desktop app, with Rust and the Tauri system libraries installed
+npm run build       # desktop packages for this computer, in src-tauri/target/release/bundle
+```
+
+`app/` is the whole interface, plain HTML, CSS and JavaScript with no build step. `src-tauri/` is the desktop shell (Tauri 2, Rust). Its only job beyond showing `app/` is the `local_sessions` command that reads `~/.claude/projects` and `~/.codex/sessions`. Rust tests: `cd src-tauri && cargo test`.
+
+CI runs every test, plus `cargo fmt` and `cargo clippy`, on each push and pull request.
+
+## Release
+
+```bash
+npm run version 0.3.0       # sets the version in package.json, tauri.conf.json and Cargo.toml
+git commit -am "Release 0.3.0"
+git tag v0.3.0 && git push origin main v0.3.0
+```
+
+The tag starts [the release workflow](.github/workflows/release.yml). It runs the tests and builds on macOS (Apple silicon and Intel), Linux (x86_64 and ARM64) and Windows. Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
 
 ## Why links and not integrations?
 
