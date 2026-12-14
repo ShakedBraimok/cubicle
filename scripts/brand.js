@@ -50,7 +50,7 @@ const statuses = `<span class="pill"><span class="dot" style="background:#e5484d
     <div style="display:flex;align-items:center;gap:36px;padding:0 70px">
       ${img(300)}
       <div><div class="name" style="font-size:120px">Cubicle</div>
-      <div class="tag" style="font-size:31px;margin:14px 0 22px">A game-like office for all your AI conversations</div>
+      <div class="tag" style="font-size:31px;margin:14px 0 22px">Every AI chat you have, in one office.</div>
       <div style="display:flex;gap:12px;font-size:15px" class="row">${statuses.replace(/class="pill"/g, 'class="pill" style="padding:6px 14px"')}</div></div>
     </div>`), out('docs', 'brand', 'banner.png'));
 
@@ -58,7 +58,7 @@ const statuses = `<span class="pill"><span class="dot" style="background:#e5484d
     <div style="display:flex;align-items:center;gap:40px;padding:0 80px">
       ${img(440)}
       <div><div class="name" style="font-size:140px">Cubicle</div>
-      <div class="tag" style="font-size:36px;margin:18px 0 30px;max-width:620px">A game-like office for all your AI conversations</div>
+      <div class="tag" style="font-size:36px;margin:18px 0 30px;max-width:620px">Every AI chat you have, in one office.</div>
       <div style="display:flex;gap:12px;font-size:17px">${statuses.replace(/class="pill"/g, 'class="pill" style="padding:7px 16px"')}</div>
       <div class="tag" style="font-size:22px;margin-top:30px">Open source · macOS · Linux · Web</div></div>
     </div>`), out('docs', 'brand', 'social-preview.png'));

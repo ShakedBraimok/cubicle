@@ -1,8 +1,12 @@
-<p align="center"><img src="docs/brand/banner.png" alt="Cubicle: a game-like office for all your AI conversations" width="860"></p>
+<p align="center"><img src="docs/brand/banner.png" alt="Cubicle: Every AI chat you have, in one office." width="860"></p>
 
 # Cubicle
 
-Your AIs' cubicles: an open-source, game-like office for all your AI conversations. Every chat, in ChatGPT, Claude, Gemini, Claude Code or anything else with a link, is a little character in a project room. You see at a glance who is waiting for you, who is working and who is done, and one click takes you back to the conversation.
+**Every AI chat you have, in one office.**
+
+Other agent offices only watch coding agents in your terminal. Cubicle shows *every* conversation you have with AI: ChatGPT, Claude, Gemini, Perplexity and the rest on the web, plus Claude Code and Codex on your computer. Each one is a little character in a project room. You see at a glance who is waiting for you, who is working and who is done, and one click takes you back to the conversation.
+
+No integrations to set up and no server: it works with links, so it supports every AI tool from day one, and your data stays on your machine.
 
 ![The office with the chat panel](docs/screenshots/1-office-chat.png)
 
@@ -31,7 +35,6 @@ The desktop app reads your Claude Code and Codex sessions on your computer and o
 | Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb) |
 | Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm) |
 | Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm) |
-| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe) |
 
 All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
 
@@ -66,11 +69,11 @@ git commit -am "Release 0.3.0"
 git tag v0.3.0 && git push origin main v0.3.0
 ```
 
-The tag starts [the release workflow](.github/workflows/release.yml). It runs the tests and builds on macOS (Apple silicon and Intel), Linux (x86_64 and ARM64) and Windows. Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
+The tag starts [the release workflow](.github/workflows/release.yml). It runs the tests and builds on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
 
-## Why links and not integrations?
+## How is this different?
 
-The other agent offices (pixel-agents, agent-virtual-office, Claude-Office and friends) watch CLI coding agents through hooks. None of them can see the chats people have in ChatGPT, Claude.ai or Gemini on the web. See [docs/CONTEXT.md](docs/CONTEXT.md) for the full background and decisions.
+The other agent offices (pixel-agents, agent-virtual-office, Claude-Office and friends) watch CLI coding agents through hooks. None of them can see the chats people have in ChatGPT, Claude.ai or Gemini on the web, and that is where most AI work happens. Cubicle starts from links, so it covers all of them, and reads local Claude Code and Codex sessions in the desktop app. See [docs/CONTEXT.md](docs/CONTEXT.md) for the full background and decisions.
 
 ## Screenshots
 

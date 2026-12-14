@@ -2,7 +2,7 @@
   "name": "cubicle",
   "private": true,
   "version": "0.2.0",
-  "description": "A game-like office for all your AI conversations.",
+  "description": "Every AI chat you have, in one office.",
   "license": "MIT",
   "scripts": {
     "tauri": "tauri",

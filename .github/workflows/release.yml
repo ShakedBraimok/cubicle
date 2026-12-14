@@ -1,5 +1,5 @@
-# Push a tag like v0.2.0 (or run by hand) to build Cubicle for macOS, Linux and
-# Windows and publish a GitHub Release with the downloads.
+# Push a tag like v0.2.0 (or run by hand) to build Cubicle for macOS and Linux
+# and publish a GitHub Release with the downloads.
 # Every release also carries copies with fixed names, so a landing page can link to
 #   https://github.com/<owner>/<repo>/releases/latest/download/Cubicle-mac-arm64.dmg
 name: Release
@@ -56,8 +56,6 @@ jobs:
             os: ubuntu-22.04
           - name: Linux (ARM64)
             os: ubuntu-22.04-arm
-          - name: Windows
-            os: windows-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +92,6 @@ jobs:
             | Ubuntu / Debian | `Cubicle-linux-amd64.deb` |
             | Fedora / openSUSE | `Cubicle-linux-x86_64.rpm` |
             | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
-            | Windows | `Cubicle-windows-x64-setup.exe` |
 
             The Mac app is not signed yet. The first time, right-click Cubicle in Applications and choose Open, or run `xattr -cr /Applications/Cubicle.app`.
           releaseDraft: true
@@ -123,8 +120,6 @@ jobs:
           copy '*_aarch64.AppImage'     Cubicle-linux-arm64.AppImage
           copy '*_arm64.deb'            Cubicle-linux-arm64.deb
           copy '*.aarch64.rpm'          Cubicle-linux-arm64.rpm
-          copy '*_x64-setup.exe'        Cubicle-windows-x64-setup.exe
-          copy '*_x64_en-US.msi'        Cubicle-windows-x64.msi
           cd .. && ls Cubicle-* && gh release upload "$TAG" Cubicle-* --clobber --repo "$GITHUB_REPOSITORY"
       - name: Publish
         run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
