@@ -4,6 +4,10 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Clearer steps for opening the unsigned Mac app on macOS 15 and later (Privacy & Security › Open Anyway).
+
 ## [0.1.0] - 2026-12-14
 
 The first release.

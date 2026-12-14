@@ -45,7 +45,7 @@ The desktop app reads your Claude Code and Codex sessions on your computer and o
 
 All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
 
-- **Mac:** the app is not signed yet. The first time, right-click Cubicle in Applications and choose **Open**, or run `xattr -cr /Applications/Cubicle.app`.
+- **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
 - **Linux AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
 
 The session files are only read on your computer. Nothing is uploaded.
