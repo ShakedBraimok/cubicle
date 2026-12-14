@@ -1,5 +1,9 @@
-# Push a tag like v0.2.0 (or run by hand) to build Cubicle for macOS and Linux
-# and publish a GitHub Release with the downloads.
+# Releases Cubicle for macOS and Linux.
+#
+# - Push a tag like v0.1.0: tests, builds every platform and publishes a GitHub Release.
+# - Run it by hand (Actions › Release › Run workflow): a trial run that builds every
+#   platform and keeps the files as workflow artifacts, without publishing anything.
+#
 # Every release also carries copies with fixed names, so a landing page can link to
 #   https://github.com/<owner>/<repo>/releases/latest/download/Cubicle-mac-arm64.dmg
 name: Release
@@ -18,22 +22,30 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Version
+      - name: Version and changelog
         id: v
         run: |
           node scripts/version.js --check
           v=$(node -p "require('./package.json').version")
-          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$v" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version $v. Run: node scripts/version.js ${GITHUB_REF_NAME#v}"; exit 1
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$v" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $v. Run: npm run version ${GITHUB_REF_NAME#v}"; exit 1
+            fi
+            grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
+      - run: npm run lint
       - run: npm test
       - run: npx playwright install --with-deps chromium && npm run test:e2e
 
@@ -58,13 +70,13 @@ jobs:
             os: ubuntu-22.04-arm
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux libraries for Tauri
         if: startsWith(matrix.os, 'ubuntu')
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -75,51 +87,67 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - uses: tauri-apps/tauri-action@v0
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          v=${{ needs.check.outputs.tag }}; v=${v#v}
+          {
+            echo 'body<<CUBICLE_NOTES'
+            cat <<'EOT'
+          ## Download
+
+          | Computer | File |
+          | --- | --- |
+          | Mac with Apple silicon (M1 and later) | `Cubicle-mac-arm64.dmg` |
+          | Mac with Intel | `Cubicle-mac-intel.dmg` |
+          | Linux, any distribution | `Cubicle-linux-x86_64.AppImage` |
+          | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
+          | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
+          | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
+
+          **Mac:** the app is not signed yet. The first time, right-click Cubicle in Applications and choose **Open**, or run `xattr -cr /Applications/Cubicle.app`.
+          **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+
+          EOT
+            awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md
+            echo 'CUBICLE_NOTES'
+          } >> "$GITHUB_OUTPUT"
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ needs.check.outputs.tag }}
+          tagName: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.tag || '' }}
           releaseName: Cubicle ${{ needs.check.outputs.tag }}
-          releaseBody: |
-            Download the file for your computer below.
-
-            | Computer | File |
-            | --- | --- |
-            | Mac with Apple silicon (M1 and later) | `Cubicle-mac-arm64.dmg` |
-            | Mac with Intel | `Cubicle-mac-intel.dmg` |
-            | Linux, any distribution | `Cubicle-linux-x86_64.AppImage` |
-            | Ubuntu / Debian | `Cubicle-linux-amd64.deb` |
-            | Fedora / openSUSE | `Cubicle-linux-x86_64.rpm` |
-            | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
-
-            The Mac app is not signed yet. The first time, right-click Cubicle in Applications and choose Open, or run `xattr -cr /Applications/Cubicle.app`.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+          uploadWorkflowArtifacts: true
 
   publish:
     name: Publish the release
     needs: [check, build]
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ needs.check.outputs.tag }}
     steps:
+      - uses: actions/checkout@v7
       - name: Add downloads with fixed names
         run: |
-          mkdir dl && cd dl
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
-          ls -la
-          copy() { f=$(ls $1 2>/dev/null | head -1); if [ -n "$f" ]; then cp "$f" "../$2"; echo "$f -> $2"; else echo "::warning::No file matches $1"; fi; }
-          copy '*_aarch64.dmg'          Cubicle-mac-arm64.dmg
-          copy '*_x64.dmg'              Cubicle-mac-intel.dmg
-          copy '*_amd64.AppImage'       Cubicle-linux-x86_64.AppImage
-          copy '*_amd64.deb'            Cubicle-linux-amd64.deb
-          copy '*.x86_64.rpm'           Cubicle-linux-x86_64.rpm
-          copy '*_aarch64.AppImage'     Cubicle-linux-arm64.AppImage
-          copy '*_arm64.deb'            Cubicle-linux-arm64.deb
-          copy '*.aarch64.rpm'          Cubicle-linux-arm64.rpm
-          cd .. && ls Cubicle-* && gh release upload "$TAG" Cubicle-* --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir dl
+          gh release download "$TAG" --dir dl --repo "$GITHUB_REPOSITORY"
+          scripts/fixed-names.sh dl out
+          gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
       - name: Publish
         run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+      - name: Check the download links
+        run: |
+          sleep 10
+          for f in out/*; do
+            url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$(basename "$f")"
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L "$url")
+            echo "$code $url"; [[ "$code" == 200 ]] || exit 1
+          done

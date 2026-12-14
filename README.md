@@ -1,5 +1,12 @@
 <p align="center"><img src="docs/brand/banner.png" alt="Cubicle: Every AI chat you have, in one office." width="860"></p>
 
+<p align="center">
+  <a href="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/ShakedBraimok/cucbile/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ShakedBraimok/cucbile?color=7a5af5"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2fd3a7"></a>
+  <img alt="macOS and Linux" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Web-ffd166">
+</p>
+
 # Cubicle
 
 **Every AI chat you have, in one office.**
@@ -51,20 +58,20 @@ Open `app/index.html` in a browser. That's it. Click **Load demo office** to loo
 
 ```bash
 npm install
-npm test            # unit tests (Node)
-npm run test:e2e    # browser tests (Playwright + Chromium)
+npm run check       # lint, unit tests (Node) and browser tests (Playwright + Chromium)
 npm run dev         # the desktop app, with Rust and the Tauri system libraries installed
 npm run build       # desktop packages for this computer, in src-tauri/target/release/bundle
 ```
 
 `app/` is the whole interface, plain HTML, CSS and JavaScript with no build step. `src-tauri/` is the desktop shell (Tauri 2, Rust). Its only job beyond showing `app/` is the `local_sessions` command that reads `~/.claude/projects` and `~/.codex/sessions`. Rust tests: `cd src-tauri && cargo test`.
 
-CI runs every test, plus `cargo fmt` and `cargo clippy`, on each push and pull request.
+CI runs on every push and pull request: ESLint, unit and browser tests, `cargo fmt`, `cargo clippy`, Rust tests, a launch test of the real desktop app on Linux, and CodeQL security scanning.
 
 ## Release
 
 ```bash
 npm run version 0.3.0       # sets the version in package.json, tauri.conf.json and Cargo.toml
+# move the Unreleased notes in CHANGELOG.md under 0.3.0
 git commit -am "Release 0.3.0"
 git tag v0.3.0 && git push origin main v0.3.0
 ```
@@ -78,6 +85,10 @@ The other agent offices (pixel-agents, agent-virtual-office, Claude-Office and f
 ## Screenshots
 
 `node scripts/screenshots.js` (needs Playwright) rebuilds the images in `docs/screenshots/`.
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as [SECURITY.md](SECURITY.md) explains. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Changes are listed in the [changelog](CHANGELOG.md).
 
 ## License
 

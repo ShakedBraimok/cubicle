@@ -186,7 +186,7 @@
   function settingsHTML() {
     const s = state.settings, p = OA.PROVIDERS[s.provider];
     const typeRows = Object.entries(state.types).map(([name, t]) => {
-      const fake = { link: '', look: {} }, em = t.emblem || {};
+      const em = t.emblem || {};
       return `<div class="typerow" data-type="${esc(name)}"><svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character({ color: t.color }, false, em)}</svg>
         <b>${esc(name)}</b><input type="color" class="tColor" value="${esc(t.color)}" aria-label="${esc(name)} colour">
         <select class="tEmblem" aria-label="${esc(name)} emblem">${Object.entries(OA.EMBLEMS).map(([k, v]) => `<option value="${k}"${k === (em.type || 'none') ? ' selected' : ''}>${v}</option>`).join('')}</select>

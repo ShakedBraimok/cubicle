@@ -1,7 +1,7 @@
 {
   "name": "cubicle",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.1.0",
   "description": "Every AI chat you have, in one office.",
   "license": "MIT",
   "scripts": {
@@ -11,10 +11,15 @@
     "screenshots": "node scripts/screenshots.js",
     "test": "node --test tests/unit.test.js",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js",
-    "version": "node scripts/version.js"
+    "version": "node scripts/version.js",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test && npm run test:e2e"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "playwright": "1.63.0"
   }
 }
