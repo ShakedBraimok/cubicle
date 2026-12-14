@@ -84,12 +84,14 @@ test('refreshFromSessions updates status and time, keeps what the user set', () 
     { id: '2', session: 'b', status: 'wait', updated: '' },
     { id: '3', status: 'work', updated: '' },
   ] };
-  const n = OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done'), S('b', 'p', 'B', 60, 'done')]);
+  // Built once: two calls to S() a millisecond apart would give different times.
+  const a = S('a', 'p', 'A', 60, 'done');
+  const n = OA.refreshFromSessions(state, [a, S('b', 'p', 'B', 60, 'done')]);
   assert.equal(n, 2);
   assert.equal(state.bots[0].status, 'done');
   assert.equal(state.bots[1].status, 'wait', 'a status the user chose is kept');
   assert.equal(state.bots[2].status, 'work', 'bots without a session are left alone');
-  assert.equal(OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done')]), 0);
+  assert.equal(OA.refreshFromSessions(state, [a]), 0, 'nothing changed, nothing counted');
 });
 
 test('characters render as SVG for every shape, eye and accessory', () => {
