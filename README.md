@@ -4,7 +4,7 @@
   <a href="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/ShakedBraimok/cucbile/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ShakedBraimok/cucbile?color=7a5af5"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2fd3a7"></a>
-  <img alt="macOS and Linux" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Web-ffd166">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20Web-ffd166">
 </p>
 
 # Cubicle
@@ -42,11 +42,13 @@ The desktop app reads your Claude Code and Codex sessions on your computer and o
 | Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb) |
 | Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm) |
 | Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm) |
+| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe) |
 
 All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
 
-- **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
+- **Mac:** the app is not notarized yet ([how to set it up](docs/MAC_SIGNING.md)), so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
 - **Linux AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+- **Windows:** the installer is not signed yet. If Windows shows *Windows protected your PC*, click **More info**, then **Run anyway**.
 
 The session files are only read on your computer. Nothing is uploaded.
 
@@ -76,7 +78,7 @@ git commit -am "Release 0.3.0"
 git tag v0.3.0 && git push origin main v0.3.0
 ```
 
-Pushing the tag, or running **Actions › Release › Run workflow** with *publish* ticked, starts [the release workflow](.github/workflows/release.yml). Run it with *publish* off for a trial build that publishes nothing. It runs the tests and builds on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
+Pushing the tag, or running **Actions › Release › Run workflow** with *publish* ticked, starts [the release workflow](.github/workflows/release.yml). Run it with *publish* off for a trial build that publishes nothing. It runs the tests and builds on macOS (Apple silicon and Intel), Linux (x86_64 and ARM64) and Windows. Then it publishes a GitHub Release, with copies under fixed names so that `releases/latest/download/<name>` links always point at the newest version.
 
 ## How is this different?
 

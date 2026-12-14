@@ -36,7 +36,7 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
 10. **A look per bot type.** Each kind of chat (ChatGPT, Claude, Claude Code, Gemini, Grok, Perplexity, Copilot, Other) is detected from its link and gets its own colour and emblem. Cubicle ships no company logos, since those are trademarks; users can upload their own image per type, stored only in their browser.
 11. **A desktop app, built from the same page.** Tauri 2 wraps `app/` as it is: no local server, no Electron. The desktop adds one thing, the Rust command `local_sessions`. It reads the Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) session files and returns a short summary of each: title, project folder, time, status and resume command. Nothing leaves the computer. The browser version keeps working without it.
 12. **Show a plan before building.** "Build from my sessions" groups sessions by project folder and shows the rooms to be made, each with its newest sessions. The user ticks rooms and picks how many bots per room, and only then is the office built. A later scan offers only sessions that are not in the office yet, and bots linked to a session get their status refreshed every minute.
-13. **Linux is a first-class target.** Every release ships AppImage, .deb and .rpm for x86_64 and ARM64, next to the macOS .dmg (Apple silicon and Intel). Windows is left out until people ask for it: it cannot be tested here, unsigned installers get a SmartScreen warning, and adding it back is one line in the release matrix.
+13. **Linux is a first-class target.** Every release ships AppImage, .deb and .rpm for x86_64 and ARM64, next to the macOS .dmg (Apple silicon and Intel) and a Windows installer (added in 0.1.1 on request; CI runs the Rust tests on Windows, and the installer is unsigned, so SmartScreen warns once).
 14. **A release is a GitHub Release.** Pushing a `v*` tag runs the tests, builds every platform and publishes a GitHub Release. Each file is also uploaded under a fixed name (for example `Cubicle-mac-arm64.dmg`), so a landing page can link to `releases/latest/download/<name>` and never needs updating.
 15. **A professional open-source setup.** CI on every push and pull request: ESLint, unit tests (Node), browser tests (Playwright, with the LLM and the desktop bridge mocked), Rust fmt, clippy and tests, and a launch test of the real desktop app under a virtual display. CodeQL scans for security problems, Dependabot keeps dependencies current, and the repo has CONTRIBUTING, a Code of Conduct, SECURITY, a CHANGELOG, issue and PR templates. A release can be tried first: running the release workflow by hand builds every platform without publishing.
 
@@ -69,7 +69,8 @@ The working name was OfficeAI, dropped because it suggests Microsoft Office. ope
 
 ## Open questions
 
-- Mac signing and notarisation need an Apple Developer account ($99 a year). Until then the Mac app shows a Gatekeeper warning on first open.
+- Mac signing and notarisation need an Apple Developer account ($99 a year); the steps are in `docs/MAC_SIGNING.md` and the release workflow signs as soon as the secrets exist. Until then the Mac app is ad-hoc signed and shows a Gatekeeper warning on first open.
+- The Mac app renders with the system's Safari engine, which can be old. Avoid newer web features (a unit test checks for the known ones).
 - Landing page: planned by the user, linking to the fixed-name downloads.
 - Reading Claude.ai and ChatGPT conversations: possible later by signing in inside the desktop app, or from their data exports.
 

@@ -106,3 +106,18 @@ test('an image emblem only accepts data: images', () => {
   assert.match(ok, /data:image\/png/);
   assert.doesNotMatch(bad, /javascript:/);
 });
+
+// The Mac app renders with the system's Safari engine, which can be years old (macOS 12+ ships
+// Safari 15.4 or later). These features are missing there and make colours or layout silently vanish.
+test('app code avoids web features older Safari lacks', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
+  const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [re, what] of [[/light-dark\(/, 'light-dark() (Safari 17.5)'], [/color-mix\(/, 'color-mix() (Safari 16.2)'],
+    [/:has\(/, ':has() (Safari 15.4 lacks it)'], [/@container/, 'container queries (Safari 16)'], [/text-wrap/, 'text-wrap (Safari 17.4)']]) {
+    assert.doesNotMatch(css, re, 'style.css uses ' + what);
+  }
+  const js = ['office.js', 'llm.js', 'plan.js', 'app.js'].map(read).join('\n');
+  for (const [re, what] of [[/\.at\(/, 'Array.at'], [/structuredClone/, 'structuredClone'], [/\.toSorted\(|\.findLast\(/, 'ES2023 array methods'], [/\?\?=|\|\|=|&&=/, 'logical assignment']]) {
+    assert.doesNotMatch(js, re, 'app code uses ' + what);
+  }
+});

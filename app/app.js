@@ -74,7 +74,7 @@
   const desktop = typeof invoke === 'function';
   const openLink = (url) => (desktop ? invoke('plugin:opener|open_url', { url }) : window.open(url, '_blank', 'noopener'));
 
-  const ui = { room: 'all', filter: 'all', sel: null, tab: 'chat', busy: false };
+  const ui = { room: 'all', filter: 'all', type: 'all', sel: null, tab: 'chat', busy: false };
   let views = { all: [0, 0, 1, 1], rooms: {} }, vb = null, raf = 0;
   const svg = $('map');
 
@@ -91,6 +91,8 @@
     return { look, emblem: b.look?.emblem === 'none' ? null : t.emblem };
   }
   const when = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 6e4; if (d < 60) return Math.max(1, Math.round(d)) + 'm ago'; if (d < 1440) return Math.round(d / 60) + 'h ago'; const n = Math.round(d / 1440); return n === 1 ? 'yesterday' : n + 'd ago'; };
+  // A type's own character: its colour and emblem on the default body.
+  const typeChar = (name) => { const t = typeStyle(name); return `<svg viewBox="-17 -36 34 40" aria-hidden="true">${OA.character({ color: t.color }, false, t.emblem)}</svg>`; };
   const charSvg = (b, sleeping, vbx = '-17 -36 34 40') => { const st = styleOf(b); return `<svg viewBox="${vbx}" aria-hidden="true">${OA.character(st.look, sleeping, st.emblem)}</svg>`; };
 
   // ---------- view box ----------
@@ -115,6 +117,10 @@
     $('nav').innerHTML = state.rooms.length ? `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">Whole office</button>` +
       state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') : '';
     $('emptyOffice').hidden = state.rooms.length > 0;
+    if (!state.rooms.length) {
+      $('worksWith').innerHTML = '<span class="label">Works with</span>' + Object.keys(state.types).map((n) =>
+        `<span class="tool">${typeChar(n)}${n === 'Other' ? 'any link' : esc(n)}</span>`).join('');
+    }
     renderCard(); renderList(); renderTab();
   }
 
@@ -134,7 +140,13 @@
     $('filters').innerHTML = [['all', 'All'], ['wait', 'Needs you'], ['work', 'Working'], ['sched', 'Scheduled'], ['done', 'Done']]
       .map(([k, l]) => `<button type="button" id="f-${k}" data-f="${k}" aria-pressed="${ui.filter === k}">${k !== 'all' ? `<span class="dot" style="background:${OA.STATUS[k].c}"></span>` : ''}${l} (${counts(k)})</button>`).join('');
     const ord = { wait: 0, work: 1, sched: 2, done: 3 };
-    const rows = state.bots.filter((b) => (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room))
+    // Which AI tools the bots come from, with counts: Cubicle is for all of them.
+    const kinds = {};
+    state.bots.forEach((b) => { const k = kindOf(b); kinds[k] = (kinds[k] || 0) + 1; });
+    if (ui.type !== 'all' && !kinds[ui.type]) ui.type = 'all';
+    $('types').innerHTML = Object.keys(kinds).length ? Object.keys(state.types).filter((k) => kinds[k]).map((k) =>
+      `<button type="button" data-t="${esc(k)}" aria-pressed="${ui.type === k}" title="Show only ${esc(k)}">${typeChar(k)}${esc(k)} <b>${kinds[k]}</b></button>`).join('') : '';
+    const rows = state.bots.filter((b) => (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room) && (ui.type === 'all' || kindOf(b) === ui.type))
       .sort((a, b) => ord[a.status] - ord[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0));
     $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].label} · ${esc(kindOf(b))} · ${when(b.updated)}</span></div></button>`).join('')
       : `<p class="empty">${state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
@@ -315,6 +327,7 @@
   svg.addEventListener('keydown', (e) => { const g = e.target.closest('.bot'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(g.dataset.b); } });
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.room = b.dataset.room; render(); } });
   $('filters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.filter = b.dataset.f; renderList(); } });
+  $('types').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.type = ui.type === b.dataset.t ? 'all' : b.dataset.t; renderList(); } });
   $('list').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) select(c.dataset.b); });
   $('card').addEventListener('click', (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;

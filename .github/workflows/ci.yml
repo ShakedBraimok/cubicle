@@ -72,6 +72,19 @@ jobs:
           path: smoke.png
           if-no-files-found: ignore
 
+  windows:
+    name: Desktop app on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
   versions:
     name: Versions match
     runs-on: ubuntu-latest

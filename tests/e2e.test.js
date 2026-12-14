@@ -27,6 +27,8 @@ test('starts with an empty office', async (t) => {
   await page.locator('#emptyOffice').waitFor();
   assert.equal(await page.locator('#emptyOffice [data-act=scan]').count(), 0, 'no desktop button in the browser');
   assert.match(await page.locator('#counts').textContent(), /0 rooms · 0 bots/);
+  const tools = await page.locator('#worksWith').textContent();
+  for (const t of ['ChatGPT', 'Claude', 'Gemini', 'Claude Code', 'Codex', 'Grok', 'Perplexity', 'Copilot', 'any link']) assert.match(tools, new RegExp(t));
 });
 
 test('the demo office loads and filters work', async (t) => {
@@ -35,6 +37,15 @@ test('the demo office loads and filters work', async (t) => {
   assert.equal(await page.locator('#list .chip').count(), 12);
   await page.click('#f-wait');
   assert.equal(await page.locator('#list .chip').count(), 3);
+  await page.click('#f-all');
+  // Filter by AI tool: the demo has five ChatGPT bots.
+  const chatgpt = page.locator('#types button[data-t="ChatGPT"]');
+  assert.match(await chatgpt.textContent(), /ChatGPT 5/);
+  await chatgpt.click();
+  assert.equal(await page.locator('#list .chip').count(), 5);
+  assert.equal(await page.locator('#list .chip', { hasText: 'Gemini' }).count(), 0);
+  await chatgpt.click();
+  assert.equal(await page.locator('#list .chip').count(), 12);
   await page.click('#room-sf');
   assert.equal(await page.locator('#room-sf').getAttribute('aria-pressed'), 'true');
 });
@@ -101,6 +112,19 @@ test('desktop: build the office from local sessions', async (t) => {
   await page.click('#tabbody [data-act=scan]');
   assert.equal(await page.locator('#dlgForm .plan li').count(), 1);
   assert.match(await page.locator('#dlgForm .plan li').textContent(), /blog/);
+});
+
+test('dark mode: panels and dialogs are solid, not see-through', async () => {
+  const ctx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(URL);
+  await page.click('#addRoom');
+  const bg = (sel) => page.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
+  const dialog = await bg('#dlg'), panel = await bg('.panel'), body = await bg('body');
+  await ctx.close();
+  assert.equal(dialog, 'rgb(36, 34, 47)');
+  assert.equal(panel, 'rgb(36, 34, 47)');
+  assert.equal(body, 'rgb(23, 22, 31)');
 });
 
 test('phone layout has no sideways scrolling', async () => {

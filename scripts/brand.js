@@ -60,7 +60,7 @@ const statuses = `<span class="pill"><span class="dot" style="background:#e5484d
       <div><div class="name" style="font-size:140px">Cubicle</div>
       <div class="tag" style="font-size:36px;margin:18px 0 30px;max-width:620px">Every AI chat you have, in one office.</div>
       <div style="display:flex;gap:12px;font-size:17px">${statuses.replace(/class="pill"/g, 'class="pill" style="padding:7px 16px"')}</div>
-      <div class="tag" style="font-size:22px;margin-top:30px">Open source · macOS · Linux · Web</div></div>
+      <div class="tag" style="font-size:22px;margin-top:30px">Open source · macOS · Linux · Windows · Web</div></div>
     </div>`), out('docs', 'brand', 'social-preview.png'));
 
   // Small sizes, to check the logo still reads in a dock or a file manager.

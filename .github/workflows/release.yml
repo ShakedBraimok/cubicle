@@ -1,4 +1,4 @@
-# Releases Cubicle for macOS and Linux.
+# Releases Cubicle for macOS, Linux and Windows.
 #
 # - Push a tag like v0.1.0: tests, builds every platform and publishes a GitHub Release.
 # - Run it by hand (Actions › Release › Run workflow):
@@ -85,9 +85,11 @@ jobs:
           | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
           | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
           | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
+          | Windows | `Cubicle-windows-x64-setup.exe` |
 
           **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
           **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
+          **Windows:** the installer is not signed yet. If Windows shows *Windows protected your PC*, click **More info**, then **Run anyway**.
 
           EOT
           awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md >> notes.md
@@ -116,6 +118,8 @@ jobs:
             os: ubuntu-22.04
           - name: Linux (ARM64)
             os: ubuntu-22.04-arm
+          - name: Windows
+            os: windows-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -135,6 +139,29 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - name: Mac signing
+        if: startsWith(matrix.os, 'macos')
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # With the Apple secrets (see docs/MAC_SIGNING.md): sign with the Developer ID and notarize.
+          # Without them: an ad-hoc signature, so the app is not reported as damaged.
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              [[ -n "${!v}" ]] || { echo "::error::Secret $v is missing; see docs/MAC_SIGNING.md"; exit 1; }
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+            done
+            echo "Signing with the Developer ID and notarizing."
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "::warning::No Apple secrets: ad-hoc signature only. macOS will ask users to allow the app the first time."
+          fi
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -86,12 +86,19 @@ fn newest(mut files: Vec<PathBuf>) -> Vec<(PathBuf, u64)> {
 }
 
 fn project_of(cwd: &str) -> String {
-    cwd.trim_end_matches(['/', '\\'])
+    let name = cwd
+        .trim_end_matches(['/', '\\'])
         .rsplit(['/', '\\'])
         .next()
         .filter(|s| !s.is_empty())
-        .unwrap_or("Unsorted")
-        .to_string()
+        .unwrap_or("Unsorted");
+    // Codex keeps ChatGPT project sessions in folders named after the project id (g-p-<hex>).
+    match name.strip_prefix("g-p-") {
+        Some(id) if id.len() >= 6 && id.chars().all(|c| c.is_ascii_hexdigit()) => {
+            format!("ChatGPT project {}", &id[..6])
+        }
+        _ => name.to_string(),
+    }
 }
 
 /// One line, at most 80 characters.
@@ -125,7 +132,12 @@ fn text_of(content: &Value) -> Option<String> {
 /// context (those start with "<"), not empty.
 fn usable(s: &str) -> bool {
     let t = s.trim();
-    !t.is_empty() && !t.starts_with('<') && !t.starts_with("Caveat:")
+    !t.is_empty()
+        && !t.starts_with('<')
+        && !t.starts_with("Caveat:")
+        // Instruction files the tools inject before the first real message.
+        && !t.starts_with("# AGENTS.md instructions")
+        && !t.starts_with("# CLAUDE.md")
 }
 
 fn status_of(updated_ms: u64, now: u64) -> String {
@@ -355,6 +367,25 @@ mod tests {
         assert_eq!(s[0].project, "blog");
         assert_eq!(s[0].title, "Write the release notes");
         assert_eq!(s[0].resume, "codex resume cx-9");
+    }
+
+    #[test]
+    fn injected_instructions_are_not_titles_and_chatgpt_projects_get_a_name() {
+        let root = tmp("cx2");
+        fs::write(
+            root.join("rollout-2.jsonl"),
+            [
+                r#"{"type":"session_meta","payload":{"id":"cx-1","cwd":"/Users/me/.codex/.chatgpt-projects/g-p-6ab8b2d8925c8191be91b7755a3cf7d4"}}"#,
+                r##"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /Users/me/x"}]}}"##,
+                r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Plan the launch"}]}}"#,
+            ]
+            .join("\n"),
+        )
+        .unwrap();
+        let s = read_codex(&root, now_ms());
+        assert_eq!(s[0].title, "Plan the launch");
+        assert_eq!(s[0].project, "ChatGPT project 6ab8b2");
+        assert_eq!(project_of("/w/g-p-notes"), "g-p-notes");
     }
 
     #[test]
