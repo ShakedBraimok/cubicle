@@ -7,7 +7,7 @@ Security fixes go into the latest release only.
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report it privately with GitHub's
-[private vulnerability reporting](https://github.com/ShakedBraimok/cucbile/security/advisories/new)
+[private vulnerability reporting](https://github.com/ShakedBraimok/cubicle/security/advisories/new)
 (Security tab › Report a vulnerability). Include the steps to reproduce it and what an attacker could do.
 
 You will get an answer within 7 days. Once a fix is released, you will be credited unless you prefer not to be.

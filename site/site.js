@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const OA = window.OA || {};
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const base = 'https://github.com/ShakedBraimok/cucbile/releases/latest/download/';
+  const base = 'https://github.com/ShakedBraimok/cubicle/releases/latest/download/';
 
   // The same kinds, colours and emblems as the app (app/app.js DEFAULT_TYPES).
   const TYPES = {

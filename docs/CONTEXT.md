@@ -66,7 +66,7 @@ Built in public by Hila Shmuel: a Show HN post (reported 374 stars in two days, 
 
 ## Name
 
-The working name was OfficeAI, dropped because it suggests Microsoft Office. open-space.ai was also dropped: OpenSpace (openspace.ai) is an existing company. The project is now **Cubicle**, published at github.com/ShakedBraimok/cucbile.
+The working name was OfficeAI, dropped because it suggests Microsoft Office. open-space.ai was also dropped: OpenSpace (openspace.ai) is an existing company. The project is now **Cubicle**, published at github.com/ShakedBraimok/cubicle.
 
 ## Open questions
 

@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/brand/banner.png" alt="Cubicle: Every AI chat you have, in one office." width="860"></p>
 
 <p align="center">
-  <a href="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ShakedBraimok/cucbile/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/ShakedBraimok/cucbile/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ShakedBraimok/cucbile?color=7a5af5"></a>
+  <a href="https://github.com/ShakedBraimok/cubicle/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ShakedBraimok/cubicle/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/ShakedBraimok/cubicle/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ShakedBraimok/cubicle?color=7a5af5"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2fd3a7"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20Web-ffd166">
 </p>
@@ -38,15 +38,15 @@ The desktop app reads your Claude Code and Codex sessions on your computer and o
 
 | Computer | Download |
 | --- | --- |
-| Mac, Apple silicon (M1 and later) | [Cubicle-mac-arm64.dmg](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-arm64.dmg) |
-| Mac, Intel | [Cubicle-mac-intel.dmg](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-mac-intel.dmg) |
-| Linux, any distribution | [Cubicle-linux-x86_64.AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.AppImage) |
-| Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb) |
-| Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm) |
-| Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm) |
-| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe), or [.msi](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64.msi) for managed installs |
+| Mac, Apple silicon (M1 and later) | [Cubicle-mac-arm64.dmg](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-mac-arm64.dmg) |
+| Mac, Intel | [Cubicle-mac-intel.dmg](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-mac-intel.dmg) |
+| Linux, any distribution | [Cubicle-linux-x86_64.AppImage](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-x86_64.AppImage) |
+| Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-amd64.deb) |
+| Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-x86_64.rpm) |
+| Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-linux-arm64.rpm) |
+| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-windows-x64-setup.exe), or [.msi](https://github.com/ShakedBraimok/cubicle/releases/latest/download/Cubicle-windows-x64.msi) for managed installs |
 
-All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
+All versions are on the [Releases page](https://github.com/ShakedBraimok/cubicle/releases).
 
 - **Mac:** the app is not notarized yet ([how to set it up](docs/MAC_SIGNING.md)), so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
 - **Linux AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.

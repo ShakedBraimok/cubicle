@@ -10,8 +10,8 @@ Thanks for helping! Cubicle is small on purpose, so a few rules keep it that way
 ## Set up
 
 ```bash
-git clone https://github.com/ShakedBraimok/cucbile.git
-cd cucbile
+git clone https://github.com/ShakedBraimok/cubicle.git
+cd cubicle
 npm install
 ```
 

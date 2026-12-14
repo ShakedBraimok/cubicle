@@ -185,7 +185,7 @@ test('landing page: live office, GitHub button, downloads', async (t) => {
   t.after(() => ctx.close());
   await page.goto('file://' + path.join(__dirname, '..', '_site', 'index.html'));
   assert.equal(await page.locator('#demo .bot').count(), 8, 'the hero office is drawn by the app\'s own code');
-  assert.match(await page.getAttribute('header a.gh', 'href'), /github\.com\/ShakedBraimok\/cucbile$/);
+  assert.match(await page.getAttribute('header a.gh', 'href'), /github\.com\/ShakedBraimok\/cubicle$/);
   assert.equal(await page.locator('#download .card').count(), 4);
   await page.click('#shuffle');
   assert.ok((await page.locator('#makerChar path').count()) > 0, 'the character maker draws');

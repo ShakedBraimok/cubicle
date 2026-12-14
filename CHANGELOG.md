@@ -6,7 +6,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Changed
 
-- The website moved to https://cubicle-ai.com.
+- The website moved to https://cubicle-ai.com, and the repository is now github.com/ShakedBraimok/cubicle (old links redirect).
 
 ## [0.1.3] - 2026-12-14
 
@@ -62,5 +62,5 @@ The first release.
 - **Web version:** open `app/index.html`, no server needed.
 - Backup and restore as JSON, a demo office, light and dark themes, and a phone layout.
 
-[Unreleased]: https://github.com/ShakedBraimok/cucbile/compare/v0.1.3...HEAD
-[0.1.3]: https://github.com/ShakedBraimok/cucbile/releases/tag/v0.1.3
+[Unreleased]: https://github.com/ShakedBraimok/cubicle/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ShakedBraimok/cubicle/releases/tag/v0.1.3
