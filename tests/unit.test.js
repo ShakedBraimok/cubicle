@@ -86,14 +86,15 @@ test('refreshFromSessions takes status and time from the session', () => {
     { id: '3', session: 'c', status: 'wait', updated: '' },
     { id: '4', status: 'work', updated: '' },
   ] };
-  const n = OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done'), S('b', 'p', 'B', 60, 'wait'), S('c', 'p', 'C', 1, 'work')]);
+  const a = S('a', 'p', 'A', 60, 'done');
+  const n = OA.refreshFromSessions(state, [a, S('b', 'p', 'B', 60, 'wait'), S('c', 'p', 'C', 1, 'work')]);
   assert.equal(n, 3);
   assert.equal(state.bots[0].status, 'done', 'the turn ended');
   assert.equal(state.bots[1].status, 'wait', 'the chat asks the user something');
   assert.equal(state.bots[2].status, 'work', 'the user answered and the model is on it');
   assert.equal(state.bots[3].status, 'work', 'bots without a session are left alone');
-  assert.equal(OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'done')]), 0);
-  OA.refreshFromSessions(state, [S('a', 'p', 'A', 60, 'odd')]);
+  assert.equal(OA.refreshFromSessions(state, [a]), 0, 'nothing new, nothing changed');
+  OA.refreshFromSessions(state, [{ ...a, status: 'odd' }]);
   assert.equal(state.bots[0].status, 'done', 'unknown values fall back to done');
 });
 
