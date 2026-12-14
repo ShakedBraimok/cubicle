@@ -85,7 +85,7 @@ jobs:
           | Ubuntu, Debian | `Cubicle-linux-amd64.deb` |
           | Fedora, openSUSE | `Cubicle-linux-x86_64.rpm` |
           | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
-          | Windows | `Cubicle-windows-x64-setup.exe` |
+          | Windows | `Cubicle-windows-x64-setup.exe`, or `Cubicle-windows-x64.msi` |
 
           **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
           **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.

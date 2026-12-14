@@ -16,4 +16,6 @@ copy '*.x86_64.rpm'       Cubicle-linux-x86_64.rpm
 copy '*_aarch64.AppImage' Cubicle-linux-arm64.AppImage
 copy '*_arm64.deb'        Cubicle-linux-arm64.deb
 copy '*.aarch64.rpm'      Cubicle-linux-arm64.rpm
+copy '*_x64-setup.exe'    Cubicle-windows-x64-setup.exe
+copy '*_x64_en-US.msi'    Cubicle-windows-x64.msi
 exit $missing

@@ -42,7 +42,7 @@ The desktop app reads your Claude Code and Codex sessions on your computer and o
 | Ubuntu, Debian | [Cubicle-linux-amd64.deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-amd64.deb) |
 | Fedora, openSUSE | [Cubicle-linux-x86_64.rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-x86_64.rpm) |
 | Linux on ARM | [AppImage](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.AppImage) · [deb](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.deb) · [rpm](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-linux-arm64.rpm) |
-| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe) |
+| Windows | [Cubicle-windows-x64-setup.exe](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64-setup.exe), or [.msi](https://github.com/ShakedBraimok/cucbile/releases/latest/download/Cubicle-windows-x64.msi) for managed installs |
 
 All versions are on the [Releases page](https://github.com/ShakedBraimok/cucbile/releases).
 

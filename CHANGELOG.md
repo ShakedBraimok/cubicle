@@ -9,6 +9,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 ### Fixed
 
 - The office chat could change the status of a bot that follows a local session. That status now always comes from the session; the chat still changes everything else.
+- The Windows download links in the README pointed at files the release did not make. The release now carries `Cubicle-windows-x64-setup.exe` and `Cubicle-windows-x64.msi`, and a test checks every download link against the release.
 
 ## [0.1.1] - 2026-12-14
 

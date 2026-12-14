@@ -127,3 +127,20 @@ test('app code avoids web features older Safari lacks', () => {
     assert.doesNotMatch(js, re, 'app code uses ' + what);
   }
 });
+
+// Download links point at releases/latest/download/<name>; each name must be made by the release.
+test('every download link has a fixed-name copy in the release', () => {
+  const root = path.join(__dirname, '..');
+  const made = new Set([...fs.readFileSync(path.join(root, 'scripts', 'fixed-names.sh'), 'utf8').matchAll(/^copy '[^']+'\s+(\S+)/gm)].map((m) => m[1]));
+  const pages = ['README.md', 'site/index.html', '.github/workflows/release.yml'].filter((f) => fs.existsSync(path.join(root, f)));
+  let links = 0;
+  for (const f of pages) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const [, name] of text.matchAll(/releases\/latest\/download\/([\w.-]+)/g)) {
+      links++;
+      assert.ok(made.has(name), `${f} links to ${name}, which scripts/fixed-names.sh does not make`);
+    }
+    for (const [, name] of text.matchAll(/`(Cubicle-[\w.-]+)`/g)) assert.ok(made.has(name), `${f} names ${name}, which scripts/fixed-names.sh does not make`);
+  }
+  assert.ok(links >= 8, 'README has the download table');
+});
