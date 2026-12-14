@@ -74,5 +74,5 @@ The working name was OfficeAI, dropped because it suggests Microsoft Office. ope
 - The Mac app renders with the system's Safari engine, which can be old. Avoid newer web features (a unit test checks for the known ones).
 - Landing page: planned by the user, linking to the fixed-name downloads.
 - Reading Claude.ai and ChatGPT conversations: possible later by signing in inside the desktop app, or from their data exports.
-
+- Art style: the current look stays for now (decided 14 Dec 2026). Rather than redrawing everything, people will later restyle characters, rooms and furniture themselves by asking the LLM they already connect in Settings, so the work runs on their own tokens, not the project's.
 - Final default models per provider (the user can always change them in settings).
