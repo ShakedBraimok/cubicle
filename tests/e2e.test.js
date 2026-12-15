@@ -288,3 +288,34 @@ test('landing page: live office, GitHub button, downloads', async (t) => {
   assert.ok((await page.locator('#makerChar path').count()) > 0, 'the character maker draws');
   assert.deepEqual(errors, []);
 });
+
+test('delete a room from the office, moving its bots or deleting them', async (t) => {
+  const page = await open(t, {
+    fn: () => {
+      if (localStorage.getItem('cubicle.v1')) return;
+      localStorage.setItem('cubicle.v1', JSON.stringify({ rooms: [{ id: 'r1', name: 'Test room', color: '#3a7bd5', theme: 'class' }, { id: 'r2', name: 'Research', color: '#e39a24', theme: 'lounge' }],
+        bots: [{ id: 'b1', room: 'r1', name: 'Try', status: 'wait', link: '' }, { id: 'b2', room: 'r2', name: 'Keep', status: 'done', link: '' }] }));
+    },
+  });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('cubicle.v1')));
+  assert.equal(await page.locator('#roomDel').count(), 0, 'no delete button on the whole office');
+  await page.click('#room-r1');
+  await page.click('#roomDel');
+  assert.match(await page.locator('#dlgForm h2').textContent(), /Delete Test room\?/);
+  await page.click('#dlgForm [data-act=cancel]');
+  assert.equal((await saved()).rooms.length, 2, 'cancel keeps the room');
+  await page.click('#roomDel');
+  await page.click('#dlgForm button[type=submit]');
+  let s = await saved();
+  assert.deepEqual(s.rooms.map((r) => r.id), ['r2']);
+  assert.deepEqual(s.bots.map((b) => [b.id, b.room]), [['b1', 'r2'], ['b2', 'r2']], 'bots move by default');
+  assert.equal(await page.locator('#room-all').getAttribute('aria-pressed'), 'true');
+  // From Settings, deleting the bots too.
+  await page.click('#tab-settings');
+  await page.click('[data-room=r2] [data-act=delroom]');
+  assert.match(await page.locator('#dlgForm').textContent(), /only room/);
+  await page.click('#dlgForm button[type=submit]');
+  s = await saved();
+  assert.equal(s.rooms.length, 0); assert.equal(s.bots.length, 0);
+  assert.equal(await page.locator('#emptyOffice').isVisible(), true);
+});

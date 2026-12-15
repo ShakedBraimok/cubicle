@@ -82,7 +82,7 @@ Actions (use only these):
 - {"type":"remove_bot","id"}
 - {"type":"add_room","name","color","theme"}
 - {"type":"update_room","id","changes":{name?,color?,theme?}}
-- {"type":"remove_room","id"}
+- {"type":"remove_room","id","move_to"}  (move_to is optional: a room id or name for its bots; without it the bots are deleted with the room)
 - {"type":"add_item","room","item","count"}  (put things in a room; count is optional, 1 to 7)
 - {"type":"remove_item","room","item"}  (item "all" empties the room)
 - {"type":"update_type","name","changes":{color?,emblem?:{type,color}}}  (style shared by every bot of one kind, e.g. ChatGPT, Claude, Gemini)

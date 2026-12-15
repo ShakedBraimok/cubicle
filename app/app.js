@@ -132,7 +132,8 @@
     const n = (s) => state.bots.filter((b) => b.status === s).length;
     $('counts').innerHTML = `${state.rooms.length} rooms · ${state.bots.length} bots · <b>${n('wait')} need you</b> · ${n('work')} working`;
     $('nav').innerHTML = state.rooms.length ? `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">Whole office</button>` +
-      state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') : '';
+      state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') +
+      (roomOf(ui.room) ? `<button type="button" class="roomDel" id="roomDel" data-act="delroom" title="Delete ${esc(roomOf(ui.room).name)}">Delete room</button>` : '') : '';
     $('emptyOffice').hidden = state.rooms.length > 0;
     $('demoBar').hidden = !state.demo;
     if (!state.rooms.length) {
@@ -245,7 +246,7 @@
       <p class="hint">Each kind of chat gets its own colour and emblem. Cubicle ships no company logos; choose “My image” to upload your own.</p>
       ${typeRows}
       <h3>Office</h3>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
-      <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>
+      <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete ${esc(r.name)}" title="Delete room">Delete</button></div>
         <div class="items" data-room="${esc(r.id)}">${(r.items || []).filter((t) => OA.ITEMS[t]).map((t, i) => `<button type="button" class="item" data-act="delitem" data-i="${i}" aria-label="Remove ${esc(OA.ITEMS[t].label)}">${esc(OA.ITEMS[t].label)} <span aria-hidden="true">×</span></button>`).join('')}<select class="addItem" aria-label="Add something to ${esc(r.name)}"><option value="">+ Add a thing…</option>${Object.entries(OA.ITEMS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
       <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}${state.demo ? '<button class="btn small" type="button" data-act="exitdemo">Exit demo</button>' : '<button class="btn small" type="button" data-act="demo">Load demo</button>'}<button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
@@ -281,7 +282,12 @@
       for (let k = 0; k < n; k++) { res = a.type === 'add_item' ? OA.addItem(r, a.item) : OA.removeItem(r, a.item); if (!res.ok) break; }
       return res && (res.ok || n === 1) ? res.msg : (res ? res.msg : null);
     }
-    if (a.type === 'remove_room') { const r = findRoom(a.id); if (!r) return null; state.rooms = state.rooms.filter((x) => x !== r); state.bots = state.bots.filter((b) => b.room !== r.id); return 'Removed room: ' + r.name; }
+    if (a.type === 'remove_room') {
+      const r = findRoom(a.id); if (!r) return null;
+      const res = OA.deleteRoom(state, r.id, findRoom(a.move_to)?.id);
+      if (ui.sel && !botOf(ui.sel)) ui.sel = null;
+      return 'Removed room: ' + r.name + (res.moved ? ` (${res.moved} ${res.moved === 1 ? 'bot' : 'bots'} moved to ${res.to.name})` : '');
+    }
     if (a.type === 'update_type') {
       const name = Object.keys(state.types).find((k) => k.toLowerCase() === String(a.name || '').toLowerCase()); if (!name) return null;
       const t = state.types[name]; if (ch.color) t.color = ch.color;
@@ -326,6 +332,22 @@
       <div class="f">Colour${swatches('rnColor', COLORS, COLORS[state.rooms.length % COLORS.length])}</div>
       <div class="end"><button class="btn primary" type="submit">Add room</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
     form.dataset.kind = 'room'; dlg.showModal();
+  }
+
+  // Deleting a room asks first, and offers to move its bots to another room instead of losing them.
+  function openDeleteRoom(id) {
+    const r = roomOf(id); if (!r) return;
+    const n = state.bots.filter((b) => b.room === id).length, others = state.rooms.filter((x) => x !== r);
+    const bots = n === 1 ? '1 bot' : n + ' bots';
+    form.innerHTML = `<h2>Delete ${esc(r.name)}?</h2>
+      ${!n ? '<p class="hint">This room has no bots. Its things go with it.</p>'
+        : others.length ? `<p class="hint">This room has ${bots}. What should happen to ${n === 1 ? 'it' : 'them'}?</p>
+        <label class="check"><input type="radio" name="dBots" value="move" checked> <span style="white-space:nowrap">Move them to</span> <select id="dMove" style="width:auto;min-width:0" aria-label="Room to move the bots to">${others.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+        <label class="check"><input type="radio" name="dBots" value="delete"> Delete ${n === 1 ? 'it' : 'them'} too</label>`
+        : `<p class="hint">This is your only room, so its ${bots} will be deleted with it.</p>`}
+      <p class="hint">This can't be undone.</p>
+      <div class="end"><button class="btn danger" type="submit">Delete room</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
+    form.dataset.kind = 'delroom'; form.dataset.room = id; dlg.showModal();
   }
 
   // ---------- build from local sessions (desktop) ----------
@@ -379,7 +401,11 @@
     const r = e.target.closest('.room'); if (r && ui.room !== r.dataset.r) { ui.room = r.dataset.r; render(); }
   });
   svg.addEventListener('keydown', (e) => { const g = e.target.closest('.bot'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(g.dataset.b); } });
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.room = b.dataset.room; render(); } });
+  $('nav').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'delroom') { openDeleteRoom(ui.room); return; }
+    ui.room = b.dataset.room; render();
+  });
   $('filters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.filter = b.dataset.f; renderList(); } });
   $('types').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.type = ui.type === b.dataset.t ? 'all' : b.dataset.t; renderList(); } });
   $('list').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) select(c.dataset.b); });
@@ -466,7 +492,7 @@
     if (act === 'delete' && b) { state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
     if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
     if (act === 'delitem') { const r = roomOf(btn.closest('[data-room]').dataset.room); r.items.splice(+btn.dataset.i, 1); save(); render(); renderTab(); }
-    if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
+    if (act === 'delroom') openDeleteRoom(btn.closest('[data-room]').dataset.room);
     if (act === 'copy') { const { settings, chat, ...data } = state; navigator.clipboard?.writeText(JSON.stringify(data, null, 2)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
     if (act === 'demo') enterDemo();
     if (act === 'exitdemo') exitDemo();
@@ -491,6 +517,11 @@
       const pick = new Set([...form.querySelectorAll('.pRoom:checked')].map((x) => x.value));
       OA.planActions(plan, pick, state).forEach(apply);
       ui.room = 'all'; ui.sel = null;
+    } else if (form.dataset.kind === 'delroom') {
+      const move = form.querySelector('input[name=dBots]:checked')?.value === 'move';
+      OA.deleteRoom(state, form.dataset.room, move ? $('dMove').value : null);
+      if (ui.sel && !botOf(ui.sel)) ui.sel = null;
+      if (ui.room === form.dataset.room) ui.room = 'all';
     } else if (form.dataset.kind === 'bot') {
       const link = $('nLink').value.trim(), ty = typeOf(link);
       apply({ type: 'add_bot', link, name: $('nName').value.trim() || (ty !== 'Other' ? ty + ' chat' : 'New bot'), room: $('nRoom').value, status: 'wait' });
