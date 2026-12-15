@@ -7,10 +7,10 @@ const vm = require('node:vm');
 
 // Load the browser scripts into one sandbox, as the page does.
 function load() {
-  const ctx = { window: {}, console };
+  const ctx = { window: {}, console, TextDecoder, Blob, Response, DecompressionStream };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  for (const f of ['office.js', 'llm.js', 'plan.js', 'demo.js']) {
+  for (const f of ['office.js', 'llm.js', 'plan.js', 'imports.js', 'demo.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), ctx, { filename: f });
   }
   return ctx.window.OA;
@@ -122,7 +122,7 @@ test('app code avoids web features older Safari lacks', () => {
     [/:has\(/, ':has() (Safari 15.4 lacks it)'], [/@container/, 'container queries (Safari 16)'], [/text-wrap/, 'text-wrap (Safari 17.4)']]) {
     assert.doesNotMatch(css, re, 'style.css uses ' + what);
   }
-  const js = ['office.js', 'llm.js', 'plan.js', 'app.js'].map(read).join('\n');
+  const js = ['office.js', 'llm.js', 'plan.js', 'imports.js', 'app.js'].map(read).join('\n');
   for (const [re, what] of [[/\.at\(/, 'Array.at'], [/structuredClone/, 'structuredClone'], [/\.toSorted\(|\.findLast\(/, 'ES2023 array methods'], [/\?\?=|\|\|=|&&=/, 'logical assignment']]) {
     assert.doesNotMatch(js, re, 'app code uses ' + what);
   }
@@ -233,4 +233,57 @@ test('leaveDemo brings back the office from before the demo and keeps what was a
   // No saved office (old saves, or the demo was opened first): only the sample content goes.
   const bare = plain(OA.leaveDemo({ ...demo, bots: demo.bots.slice(0, 2) }, null, fresh));
   assert.deepEqual([bare.rooms.map((r) => r.id), bare.bots, bare.chat], [['r9'], [], []]);
+});
+
+test('chatsFromExport reads Claude and ChatGPT exports and links each chat', () => {
+  const claude = OA.chatsFromExport(
+    [{ uuid: 'u-1', name: ' Essay   outline ', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z', chat_messages: [], project_uuid: 'p1' },
+      { uuid: 'u-2', name: '', updated_at: '2026-12-03T10:00:00Z', chat_messages: [] }],
+    [{ uuid: 'p1', name: 'Thesis' }]);
+  assert.equal(claude.tool, 'Claude');
+  assert.deepEqual(plain(claude.chats.map((c) => [c.title, c.project, c.link])), [
+    ['Essay outline', 'Thesis', 'https://claude.ai/chat/u-1'], ['Untitled chat', 'Claude chats', 'https://claude.ai/chat/u-2']]);
+  assert.equal(claude.chats[0].updated_ms, Date.parse('2026-12-02T10:00:00Z'));
+  const gpt = OA.chatsFromExport([{ id: 'c1', title: 'Budget', create_time: 1765000000.5, update_time: 1765100000, mapping: {} }]);
+  assert.equal(gpt.tool, 'ChatGPT');
+  assert.equal(gpt.chats[0].link, 'https://chatgpt.com/c/c1');
+  assert.equal(gpt.chats[0].updated_ms, 1765100000000);
+  assert.equal(OA.chatsFromExport({ a: 1 }), null);
+  assert.equal(OA.chatsFromExport([]), null);
+});
+
+test('chats from an export become link bots, not followed sessions, and are not offered twice', () => {
+  const chats = OA.chatsFromExport([{ id: 'c1', title: 'Budget', update_time: 1765100000, mapping: {} }]).chats;
+  const plan = OA.buildPlan(chats, { rooms: [], bots: [] }, 10);
+  const acts = OA.planActions(plan, new Set(['ChatGPT chats']), { rooms: [] });
+  const bot = acts.find((a) => a.type === 'add_bot');
+  assert.equal(bot.link, 'https://chatgpt.com/c/c1');
+  assert.equal(bot.chat, 'c1');
+  assert.equal(bot.session, undefined);
+  assert.equal(bot.kind, 'ChatGPT');
+  assert.equal(OA.buildPlan(chats, { rooms: [], bots: [{ chat: 'c1' }] }, 10).rooms.length, 0);
+});
+
+test('arrivals: new sessions join their room, new projects wait at the door, deleted ones stay out', () => {
+  const state = { autoSince: Date.now() - 60000, rooms: [{ id: 'r1', name: 'shop' }], bots: [{ session: 'old', room: 'r1' }], gone: ['bye'] };
+  const out = OA.arrivals([
+    S('old', 'shop', 'a', 0), S('new', 'Shop', 'b', 0), S('bye', 'shop', 'c', 0), S('stale', 'shop', 'd', 10), S('blog1', 'blog', 'e', 0),
+  ], state);
+  assert.deepEqual(plain(out.join.map((a) => [a.type, a.room, a.session])), [['add_bot', 'r1', 'new']]);
+  assert.deepEqual(plain(out.door.map((s) => s.id)), ['blog1']);
+});
+
+test('zipEntries and zipText open a deflated ZIP', async () => {
+  const zlib = require('node:zlib');
+  const raw = Buffer.from('[{"id":"c1"}]'), data = zlib.deflateRawSync(raw), name = Buffer.from('x/conversations.json');
+  const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(data.length, 18); h.writeUInt16LE(name.length, 26);
+  const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt16LE(name.length, 28);
+  const cd = Buffer.concat([c, name]), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(30 + name.length + data.length, 16);
+  const buf = Buffer.concat([h, name, data, cd, e]);
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+  const entries = OA.zipEntries(ab);
+  assert.deepEqual(Object.keys(entries), ['x/conversations.json']);
+  assert.equal(await OA.zipText(ab, entries['x/conversations.json']), '[{"id":"c1"}]');
+  assert.throws(() => OA.zipEntries(new ArrayBuffer(40)), /not a ZIP/);
 });
