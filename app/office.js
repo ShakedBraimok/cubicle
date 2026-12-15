@@ -97,6 +97,21 @@
     return { ok: true, msg: `Removed ${OA.ITEMS[type].label.toLowerCase()} from ${room.name}` };
   };
 
+  /**
+   * Deletes a room. Its bots move to the room `moveTo` when that room exists, otherwise they are
+   * deleted with it. Returns null when there is no such room.
+   */
+  OA.deleteRoom = function (state, id, moveTo) {
+    const room = state.rooms.find((r) => r.id === id);
+    if (!room) return null;
+    const to = moveTo !== id && state.rooms.find((r) => r.id === moveTo);
+    const inside = state.bots.filter((b) => b.room === id);
+    state.rooms = state.rooms.filter((r) => r !== room);
+    if (to) inside.forEach((b) => { b.room = to.id; });
+    else state.bots = state.bots.filter((b) => b.room !== id);
+    return { room, moved: to ? inside.length : 0, removed: to ? 0 : inside.length, to: to || null };
+  };
+
   function floorItem(type, x, y, c) {
     const [px, py] = P(x, y);
     if (type === 'plant') return plant(x, y);

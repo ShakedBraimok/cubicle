@@ -235,6 +235,23 @@ test('leaveDemo brings back the office from before the demo and keeps what was a
   assert.deepEqual([bare.rooms.map((r) => r.id), bare.bots, bare.chat], [['r9'], [], []]);
 });
 
+test('deleteRoom moves its bots to another room, or deletes them with it', () => {
+  const mk = () => ({ rooms: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], bots: [{ id: '1', room: 'a' }, { id: '2', room: 'a' }, { id: '3', room: 'b' }] });
+  let s = mk();
+  let res = OA.deleteRoom(s, 'a', 'b');
+  assert.deepEqual(plain(s.rooms.map((r) => r.id)), ['b']);
+  assert.deepEqual(plain(s.bots.map((x) => x.room)), ['b', 'b', 'b']);
+  assert.equal(res.moved, 2); assert.equal(res.removed, 0); assert.equal(res.to.id, 'b');
+  s = mk();
+  res = OA.deleteRoom(s, 'a', null);
+  assert.deepEqual(plain(s.bots.map((x) => x.id)), ['3']);
+  assert.equal(res.removed, 2); assert.equal(res.moved, 0);
+  s = mk();
+  OA.deleteRoom(s, 'a', 'a');
+  assert.deepEqual(plain(s.bots.map((x) => x.id)), ['3'], 'moving into the room being deleted deletes the bots');
+  assert.equal(OA.deleteRoom(mk(), 'nope', 'b'), null);
+});
+
 test('chatsFromExport reads Claude and ChatGPT exports and links each chat', () => {
   const claude = OA.chatsFromExport(
     [{ uuid: 'u-1', name: ' Essay   outline ', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z', chat_messages: [], project_uuid: 'p1' },
