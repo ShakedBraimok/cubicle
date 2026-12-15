@@ -2,7 +2,7 @@
 
 Without this, macOS shows *"Cubicle" cannot be opened because the developer cannot be verified* and users must allow the app in System Settings. With it, Cubicle opens like any other app.
 
-The release workflow is ready: as soon as the six secrets below exist, every Mac build is signed with your Developer ID and notarized by Apple. Until then it gets an ad-hoc signature.
+The release workflow is ready: as soon as the five secrets below exist, every Mac build is signed with your Developer ID and notarized by Apple. Until then it gets an ad-hoc signature.
 
 ## 1. Join the Apple Developer Program
 
@@ -26,18 +26,13 @@ Only the account holder can create this certificate.
    ```bash
    openssl base64 -A -in certificate.p12 -out certificate-base64.txt
    ```
-4. The certificate's full name is your signing identity. To see it:
-   ```bash
-   security find-identity -v -p codesigning
-   ```
-   Copy the text in quotes, for example `Developer ID Application: Jane Doe (AB12CD34EF)`.
 
 ## 4. Create an app-specific password for notarization
 
 1. Go to [account.apple.com](https://account.apple.com) › **Sign-In and Security › App-Specific Passwords**, and create one named `Cubicle notarization`.
 2. Find your **Team ID** on [developer.apple.com/account](https://developer.apple.com/account) under **Membership details**.
 
-## 5. Add six secrets to GitHub
+## 5. Add five secrets to GitHub
 
 In the repository: **Settings › Secrets and variables › Actions › New repository secret**.
 
@@ -45,10 +40,11 @@ In the repository: **Settings › Secrets and variables › Actions › New repo
 | --- | --- |
 | `APPLE_CERTIFICATE` | the whole content of `certificate-base64.txt` |
 | `APPLE_CERTIFICATE_PASSWORD` | the password you set when exporting the `.p12` |
-| `APPLE_SIGNING_IDENTITY` | for example `Developer ID Application: Jane Doe (AB12CD34EF)` |
 | `APPLE_ID` | the email of your Apple account |
 | `APPLE_PASSWORD` | the app-specific password from step 4 (not your Apple password) |
 | `APPLE_TEAM_ID` | your Team ID, for example `AB12CD34EF` |
+
+The signing identity (*Developer ID Application: Your Name (TEAMID)*) is read from the certificate. If the account has more than one, you may add a sixth secret, `APPLE_SIGNING_IDENTITY`, with the exact name that `security find-identity -v -p codesigning` prints.
 
 Then delete `certificate.p12` and `certificate-base64.txt` from your computer, or keep them somewhere safe.
 

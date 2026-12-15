@@ -18,6 +18,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 ### Changed
 
 - The website moved to https://cubicle-ai.com, and the repository is now github.com/ShakedBraimok/cubicle (old links redirect).
+- Mac signing needs five secrets instead of six: the signing identity is read from the certificate. Release notes say the Mac app is signed and notarized once it is, instead of the steps for opening an unsigned app.
 
 ## [0.1.3] - 2026-12-14
 
