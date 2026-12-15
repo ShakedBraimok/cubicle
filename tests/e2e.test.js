@@ -288,3 +288,15 @@ test('landing page: live office, GitHub button, downloads', async (t) => {
   assert.ok((await page.locator('#makerChar path').count()) > 0, 'the character maker draws');
   assert.deepEqual(errors, []);
 });
+
+test('the office can be deleted from Settings, after a second click', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  await page.click('#tab-settings');
+  await page.click('#sClear');
+  assert.match(await page.locator('#sClear').textContent(), /Click again/);
+  assert.match(await page.locator('#counts').textContent(), /3 rooms/, 'nothing deleted after one click');
+  await page.click('#sClear');
+  assert.match(await page.locator('#counts').textContent(), /0 rooms · 0 bots/);
+  await page.locator('#emptyOffice').waitFor();
+});
