@@ -20,6 +20,7 @@ No integrations to set up and no server: it works with links, so it supports eve
 - **Works with every LLM from day one:** it works with links, so it needs no integrations.
 - **No server:** static files. Open `app/index.html`, or host it anywhere for free.
 - **Your data stays with you:** everything is saved in your browser, with JSON export and import.
+- **Bring in bots:** Claude Code and Codex sessions join by themselves in the desktop app. Claude.ai and ChatGPT chats come in from their data export (drop the ZIP on the office), and any other chat by its link.
 - **Edit by chat:** pick Claude, Gemini or ChatGPT (through OpenRouter), bring your own key, and write things like "add this link to Research, it's waiting for me, give it an orange cap".
 - **Your office, your design:** it starts empty. You add the rooms, pick the colours and design every character: body, eyes, accessories, or describe one and let the model draw it.
 - **Furnish it:** plants, sofas, whiteboards, posters and more, from Settings or by asking the chat.

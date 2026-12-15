@@ -72,6 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.v.outputs.tag }}
+          MAC_SIGNED: ${{ secrets.APPLE_CERTIFICATE != '' }}
         run: |
           v=${TAG#v}
           cat > notes.md <<'EOT'
@@ -87,11 +88,17 @@ jobs:
           | Linux on ARM | `Cubicle-linux-arm64.AppImage`, `.deb`, `.rpm` |
           | Windows | `Cubicle-windows-x64-setup.exe`, or `Cubicle-windows-x64.msi` |
 
-          **Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.
+          MAC_NOTE
           **AppImage:** `chmod +x Cubicle-linux-x86_64.AppImage`, then run it.
           **Windows:** the installer is not signed yet. If Windows shows *Windows protected your PC*, click **More info**, then **Run anyway**.
 
           EOT
+          if [[ "$MAC_SIGNED" == "true" ]]; then
+            mac='**Mac:** signed and notarized by Apple. Drag Cubicle to Applications and open it.'
+          else
+            mac='**Mac:** the app is not signed yet, so the first launch shows *"Cubicle" cannot be opened because the developer cannot be verified*. Click OK, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Cubicle. Or, after moving Cubicle to Applications, run `xattr -cr /Applications/Cubicle.app` once. After that it opens normally.'
+          fi
+          MAC="$mac" awk '$0 == "MAC_NOTE" {print ENVIRON["MAC"]; next} {print}' notes.md > notes.tmp && mv notes.tmp notes.md
           awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md >> notes.md
           cat notes.md
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
@@ -152,11 +159,15 @@ jobs:
         run: |
           # With the Apple secrets (see docs/MAC_SIGNING.md): sign with the Developer ID and notarize.
           # Without them: an ad-hoc signature, so the app is not reported as damaged.
+          # APPLE_SIGNING_IDENTITY is optional: Tauri reads it from the certificate.
           if [[ -n "$APPLE_CERTIFICATE" ]]; then
-            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
               [[ -n "${!v}" ]] || { echo "::error::Secret $v is missing; see docs/MAC_SIGNING.md"; exit 1; }
               echo "$v=${!v}" >> "$GITHUB_ENV"
             done
+            if [[ -n "$APPLE_SIGNING_IDENTITY" ]]; then
+              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+            fi
             echo "Signing with the Developer ID and notarizing."
           else
             echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"

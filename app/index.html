@@ -20,7 +20,9 @@
     </div>
   </div>
   <div class="tools">
-    <button class="btn primary" id="addBot" type="button">+ New bot</button>
+    <button class="btn door" id="door" type="button" hidden></button>
+    <button class="btn primary" id="bringIn" type="button">Bring in bots</button>
+    <button class="btn" id="addBot" type="button">+ New bot</button>
     <button class="btn" id="addRoom" type="button">+ Room</button>
   </div>
 </header>
@@ -40,7 +42,7 @@
       <h2>Your office is empty</h2>
       <p>Every AI chat you have, in one office: a room for each project, a character for each conversation. Rooms, colours and characters are all yours to design.</p>
       <div class="worksWith" id="worksWith"></div>
-      <div class="row"><button class="btn primary" type="button" data-act="room">+ Add a room</button><button class="btn" type="button" data-act="demo">Load demo office</button></div>
+      <div class="row"><button class="btn primary" type="button" data-act="bring">Bring in bots</button><button class="btn" type="button" data-act="room">+ Add a room</button><button class="btn" type="button" data-act="demo">Load demo office</button></div>
     </div>
     <div class="card" id="card" aria-live="polite"></div>
   </section>
@@ -70,6 +72,7 @@
 <script src="office.js"></script>
 <script src="llm.js"></script>
 <script src="plan.js"></script>
+<script src="imports.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
 </body>

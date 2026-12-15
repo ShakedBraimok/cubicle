@@ -7,6 +7,25 @@ const { chromium } = require('playwright');
 
 const URL = 'file://' + path.join(__dirname, '..', 'app', 'index.html');
 let browser;
+
+// A small ZIP with deflated entries, laid out like the exports Claude and ChatGPT send.
+function zip(files) {
+  const zlib = require('node:zlib');
+  const locals = [], central = [];
+  let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), raw = Buffer.from(text), data = zlib.deflateRawSync(raw);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(8, 8);
+    h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(8, 10);
+    c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+    locals.push(h, n, data); central.push(c, n); off += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(central), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 8); e.writeUInt16LE(Object.keys(files).length, 10);
+  e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, e]);
+}
 test.before(async () => { browser = await chromium.launch(); });
 test.after(async () => { await browser?.close(); });
 
@@ -191,8 +210,9 @@ test('desktop: build the office from local sessions', async (t) => {
     fn: (list) => { window.__TAURI__ = { core: { invoke: async (cmd) => { window.__calls = (window.__calls || []).concat(cmd); return cmd === 'local_sessions' ? list : null; } } }; },
     arg: sessions,
   });
-  await page.click('#emptyOffice [data-act=scan]');
+  // On the first run the office offers to build itself: no button to find.
   const items = page.locator('#dlgForm .plan li');
+  await items.first().waitFor();
   assert.equal(await items.count(), 2);
   assert.match(await items.nth(0).textContent(), /shop.*2 of 2 sessions/s);
   await items.nth(1).locator('input').uncheck();
@@ -230,7 +250,7 @@ test('desktop: tokens this month, and a notification when a session bot turns to
     },
     arg: sessions,
   });
-  await page.click('#emptyOffice [data-act=scan]');
+  await page.locator('#dlgForm .plan li').first().waitFor();
   await page.click('#dlgForm button[type=submit]');
   const turn = (status) => page.evaluate(async (st) => { window.__list = [Object.assign({}, window.__list[0], { status: st, updated_ms: window.__list[0].updated_ms + 1000 })]; await window.__tick(); }, status);
   // Off by default: nothing is sent.
@@ -247,6 +267,72 @@ test('desktop: tokens this month, and a notification when a session bot turns to
   assert.equal(sent.length, 1, 'once per change, not every refresh');
   assert.equal(sent[0].title, 'Fix the checkout needs you');
   assert.match(sent[0].body, /Claude Code · shop/);
+});
+
+test('desktop: new sessions join their room by themselves, new projects wait at the door', async (t) => {
+  const now = Date.now();
+  const S = (id, project, mins) => ({ tool: 'Claude Code', id, title: 'Task ' + id, cwd: '/w/' + project, project, updated_ms: now - mins * 6e4, status: 'work', resume: 'claude --resume ' + id });
+  const page = await open(t, {
+    fn: (list) => {
+      window.__list = list;
+      window.__TAURI__ = { core: { invoke: async (cmd) => (cmd === 'local_sessions' ? window.__list : null) } };
+      const si = window.setInterval;
+      window.setInterval = (f, ms) => { if (ms === 15000) window.__tick = f; return si(f, ms); };
+    },
+    arg: [S('s1', 'shop', 5)],
+  });
+  await page.locator('#dlgForm .plan li').first().waitFor();
+  await page.click('#dlgForm button[type=submit]');
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 1 bots/);
+  assert.equal(await page.locator('#door').isVisible(), false);
+  // Two new sessions start: one in shop, one in a project with no room.
+  await page.evaluate(async (more) => { window.__list = window.__list.concat(more); await window.__tick(); }, [S('s2', 'shop', -1), S('s3', 'blog', -1)]);
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 2 bots/);
+  assert.equal(await page.locator('#door').textContent(), '1 new bot at the door');
+  // A deleted session bot stays out.
+  await page.click('#list .chip', { hasText: 'Task s2' });
+  await page.click('#card [data-act=edit]');
+  await page.click('#tabbody [data-act=delete]');
+  await page.evaluate(async () => { window.__list = window.__list.map((s) => Object.assign({}, s, { updated_ms: s.updated_ms + 1000 })); await window.__tick(); });
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 1 bots/);
+  // The door opens the plan with the new project.
+  await page.click('#door');
+  assert.match(await page.locator('#dlgForm .plan').textContent(), /blog/);
+});
+
+test('bring in bots: Claude and ChatGPT exports, in the office\'s own words', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=bring]');
+  const desk = await page.locator('#dlgForm').textContent();
+  assert.match(desk, /Bring in bots.*Claude Code and Codex.*desktop app.*Claude chats.*Settings › Privacy.*ChatGPT chats.*Settings › Data controls.*any other chat/s);
+  // A ChatGPT export, zipped as ChatGPT sends it.
+  const conv = JSON.stringify([
+    { id: 'c1', title: 'Trip budget', create_time: 1765000000, update_time: 1765100000, mapping: {} },
+    { id: 'c2', title: 'Cover <letter>', create_time: 1765000000, update_time: 1765200000, mapping: {} },
+  ]);
+  await page.setInputFiles('#dlgForm .desk[data-from=ChatGPT] input[type=file]', { name: 'export.zip', mimeType: 'application/zip', buffer: zip({ 'conversations.json': conv, 'chat.html': '<html></html>' }) });
+  await page.locator('#dlgForm .plan li').first().waitFor();
+  assert.match(await page.locator('#dlgForm h2').textContent(), /Bring in your ChatGPT chats/);
+  assert.match(await page.locator('#dlgForm .plan li').textContent(), /ChatGPT chats.*new room.*2 of 2 chats/s);
+  await page.click('#dlgForm button[type=submit]');
+  assert.match(await page.locator('#counts').textContent(), /1 rooms · 2 bots/);
+  await page.click('#list .chip', { hasText: 'Cover <letter>' });
+  assert.equal(await page.locator('#card a.go').getAttribute('href'), 'https://chatgpt.com/c/c2');
+  assert.match(await page.locator('#card').textContent(), /ChatGPT/);
+  // Status stays the user's: the picker is there.
+  await page.click('#tab-bot');
+  assert.equal(await page.locator('#bStatus').count(), 1);
+  // Bringing the same export in again finds nothing new.
+  await page.click('#bringIn');
+  await page.setInputFiles('#dlgForm .desk[data-from=Claude] input[type=file]', { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([{ uuid: 'u1', name: 'Essay outline', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z', chat_messages: [] }])) });
+  await page.locator('#dlgForm .plan li').first().waitFor();
+  await page.click('#dlgForm button[type=submit]');
+  assert.match(await page.locator('#counts').textContent(), /2 rooms · 3 bots/);
+  // Something that is not an export says so, in the dialog.
+  await page.click('#bringIn');
+  await page.setInputFiles('#dlgForm .desk[data-from=Claude] input[type=file]', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+  await page.locator('#dlgForm .note').waitFor();
+  assert.match(await page.locator('#dlgForm .note').textContent(), /not a Claude or ChatGPT export/);
 });
 
 test('dark mode: panels and dialogs are solid, not see-through', async () => {

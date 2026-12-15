@@ -6,6 +6,8 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Bring in bots**, a new button in the header and on the empty office: one place that shows how every kind of chat joins the office. Claude.ai and ChatGPT chats come in from the data export each one gives you (drop the ZIP on the dialog or anywhere on the office); each chat becomes a bot that opens it. The export is read in your browser and never uploaded.
+- Desktop: Claude Code and Codex sessions now come in by themselves. On the first run the office offers to build itself from your sessions; after that, a new session takes a desk in its project's room on its own, and one from a project with no room yet waits at the door (a button in the header). A session bot you delete stays out.
 - Things for your rooms: plants, lamps, sofas, bookshelves, coffee machines, water coolers, beanbags, whiteboards, posters and clocks. Add them in Settings › Rooms or ask the office chat ("put a plant and a whiteboard in Research"). The demo rooms come furnished.
 - Desktop: an opt-in notification when a bot from your sessions turns to "Needs you" (Settings › Tell me when a bot needs me).
 - Desktop: tokens used this month by Claude Code and Codex sessions, by room, by tool and by bot, in Settings and on each bot. Counted from the session files on your computer; nothing is sent anywhere.
@@ -19,6 +21,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 ### Changed
 
 - The website moved to https://cubicle-ai.com, and the repository is now github.com/ShakedBraimok/cubicle (old links redirect).
+- Mac signing needs five secrets instead of six: the signing identity is read from the certificate. Release notes say the Mac app is signed and notarized once it is, instead of the steps for opening an unsigned app.
 
 ## [0.1.3] - 2026-12-14
 
