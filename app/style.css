@@ -28,6 +28,8 @@ h1{font-size:clamp(24px,3.4vw,32px);line-height:1.05;margin:0;font-weight:800}
 .btn.small{min-height:36px;padding:3px 12px;font-size:15px;box-shadow:2px 2px 0 var(--line)}
 .btn.danger{color:var(--wait)}
 
+.demoBar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:4px max(16px,2vw) 8px;padding:8px 12px 8px 16px;background:var(--soft);border:2px dashed var(--line);border-radius:12px;font-size:15px}
+.demoBar[hidden]{display:none}
 .rooms{display:flex;flex-wrap:wrap;gap:8px;padding:4px max(16px,2vw) 0}
 .rooms button{min-height:40px;padding:4px 14px;border:2px solid var(--line);border-radius:999px;background:var(--panel);font-size:15px;display:flex;gap:8px;align-items:center}
 .rooms button[aria-pressed=true]{background:var(--ink);color:var(--bg)}

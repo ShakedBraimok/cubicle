@@ -10,7 +10,7 @@ function load() {
   const ctx = { window: {}, console };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  for (const f of ['office.js', 'llm.js', 'plan.js']) {
+  for (const f of ['office.js', 'llm.js', 'plan.js', 'demo.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), ctx, { filename: f });
   }
   return ctx.window.OA;
@@ -203,4 +203,34 @@ test('refreshFromSessions keeps the token usage of session bots', () => {
   assert.equal(OA.refreshFromSessions(state, [s]), 1);
   assert.deepEqual({ ...state.bots[0].usage }, { '2026-12': 42 });
   assert.equal(OA.refreshFromSessions(state, [s]), 0);
+});
+
+test('leaveDemo brings back the office from before the demo and keeps what was added', () => {
+  const fresh = { v: 1, office: 'My office', rooms: [], bots: [], types: { Other: { color: '#888' } }, chat: [], settings: {} };
+  const before = { v: 1, office: 'Work', rooms: [{ id: 'r1', name: 'Mine' }], bots: [{ id: 'bx', room: 'r1', name: 'Mine', link: 'https://claude.ai/chat/1' }], chat: [{ role: 'user', content: 'hi' }] };
+  const demo = {
+    demo: true, office: 'My office', settings: { keys: { anthropic: 'k' } },
+    rooms: [{ id: 'ra', name: 'Recipe App' }, { id: 'tj', name: 'Trip to Japan' }, { id: 'r9', name: 'Added' }],
+    bots: [
+      { id: 'b1', room: 'ra', link: 'https://claude.ai/chat/sample-login' },
+      { id: 'b6', room: 'tj', link: 'https://claude.ai/chat/sample-route' },
+      { id: 'b_new', room: 'ra', link: 'https://chatgpt.com/c/real' },
+      { id: 'b_two', room: 'r9', link: 'https://gemini.google.com/app/x' },
+    ],
+    chat: [{ role: 'user', content: 'sample' }],
+  };
+  assert.equal(OA.looksLikeDemo(demo), true);
+  assert.equal(OA.looksLikeDemo(before), false);
+  assert.equal(OA.isDemoBot({ id: 'b1', link: 'https://chatgpt.com/c/mine' }), false, 'a real link is never taken for the demo');
+  const out = plain(OA.leaveDemo(demo, before, fresh));
+  assert.equal(out.demo, undefined);
+  assert.equal(out.office, 'Work');
+  assert.deepEqual(out.rooms.map((r) => r.id), ['r1', 'ra', 'r9'], 'a demo room with the user\'s own bot stays');
+  assert.deepEqual(out.bots.map((b) => b.id), ['bx', 'b_new', 'b_two']);
+  assert.deepEqual(out.chat, before.chat);
+  assert.deepEqual(out.settings, demo.settings, 'keys added in the demo are kept');
+  assert.deepEqual(out.types, fresh.types);
+  // No saved office (old saves, or the demo was opened first): only the sample content goes.
+  const bare = plain(OA.leaveDemo({ ...demo, bots: demo.bots.slice(0, 2) }, null, fresh));
+  assert.deepEqual([bare.rooms.map((r) => r.id), bare.bots, bare.chat], [['r9'], [], []]);
 });

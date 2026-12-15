@@ -12,6 +12,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Fixed
 
+- You can now leave the demo office: a bar above the office (and Settings › Backup) has Exit demo, which brings back the office you had before loading the demo, keeps anything you added while trying it, and removes the sample rooms and bots. Loading the demo no longer wipes your office.
 - Sofas in lounge rooms were drawn black.
 
 ### Changed

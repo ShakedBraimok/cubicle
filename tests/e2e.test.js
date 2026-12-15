@@ -50,6 +50,44 @@ test('the demo office loads and filters work', async (t) => {
   assert.equal(await page.locator('#room-ra').getAttribute('aria-pressed'), 'true');
 });
 
+test('exit demo brings back your own office', async (t) => {
+  const page = await open(t);
+  await page.click('#addRoom');
+  await page.fill('#rnName', 'Research');
+  await page.click('#dlgForm button[type=submit]');
+  assert.equal(await page.locator('#demoBar').isVisible(), false);
+  await page.click('#tab-settings');
+  await page.click('#tabbody [data-act=demo]');
+  assert.equal(await page.locator('#list .chip').count(), 12);
+  assert.equal(await page.locator('#demoBar').isVisible(), true);
+  // Something added while trying the demo is kept; editing does not hide the way out.
+  await page.click('#addBot');
+  await page.fill('#nLink', 'https://chatgpt.com/c/mine');
+  await page.selectOption('#nRoom', 'ra');
+  await page.click('#dlgForm button[type=submit]');
+  assert.equal(await page.locator('#demoBar').isVisible(), true);
+  await page.reload();
+  await page.click('#demoBar [data-act=exitdemo]');
+  assert.equal(await page.locator('#demoBar').isVisible(), false);
+  assert.match(await page.locator('#nav').textContent(), /Research/);
+  assert.equal(await page.locator('#list .chip').count(), 1);
+  const saved = await page.evaluate(() => ({ s: JSON.parse(localStorage.getItem('cubicle.v1')), b: localStorage.getItem('cubicle.v1.beforeDemo') }));
+  assert.deepEqual(saved.s.rooms.map((r) => r.name), ['Research', 'Recipe App']);
+  assert.equal(saved.s.demo, undefined);
+  assert.equal(saved.b, null, 'the kept copy is removed');
+});
+
+test('an old demo save, edited before Exit demo existed, can still leave the demo', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('cubicle.v1')); s.demo = false; localStorage.setItem('cubicle.v1', JSON.stringify(s)); localStorage.removeItem('cubicle.v1.beforeDemo'); });
+  await page.reload();
+  await page.click('#tab-settings');
+  await page.click('#tabbody [data-act=exitdemo]');
+  await page.locator('#emptyOffice').waitFor();
+  assert.equal(await page.locator('#list .chip').count(), 0);
+});
+
 test('add a room, then a bot whose type comes from its link', async (t) => {
   const page = await open(t);
   await page.click('#addRoom');
