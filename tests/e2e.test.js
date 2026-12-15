@@ -319,3 +319,15 @@ test('delete a room from the office, moving its bots or deleting them', async (t
   assert.equal(s.rooms.length, 0); assert.equal(s.bots.length, 0);
   assert.equal(await page.locator('#emptyOffice').isVisible(), true);
 });
+
+test('the office can be deleted from Settings, after a second click', async (t) => {
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  await page.click('#tab-settings');
+  await page.click('#sClear');
+  assert.match(await page.locator('#sClear').textContent(), /Click again/);
+  assert.match(await page.locator('#counts').textContent(), /3 rooms/, 'nothing deleted after one click');
+  await page.click('#sClear');
+  assert.match(await page.locator('#counts').textContent(), /0 rooms · 0 bots/);
+  await page.locator('#emptyOffice').waitFor();
+});
