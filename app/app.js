@@ -244,11 +244,14 @@
       <h3>Bot types</h3>
       <p class="hint">Each kind of chat gets its own colour and emblem. Cubicle ships no company logos; choose “My image” to upload your own.</p>
       ${typeRows}
-      <h3>Office</h3>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
+      <h3>Office</h3><div class="row"><button class="btn small primary" type="button" data-act="bring">Bring in bots</button></div>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
       <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>
         <div class="items" data-room="${esc(r.id)}">${(r.items || []).filter((t) => OA.ITEMS[t]).map((t, i) => `<button type="button" class="item" data-act="delitem" data-i="${i}" aria-label="Remove ${esc(OA.ITEMS[t].label)}">${esc(OA.ITEMS[t].label)} <span aria-hidden="true">×</span></button>`).join('')}<select class="addItem" aria-label="Add something to ${esc(r.name)}"><option value="">+ Add a thing…</option>${Object.entries(OA.ITEMS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
       <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}${state.demo ? '<button class="btn small" type="button" data-act="exitdemo">Exit demo</button>' : '<button class="btn small" type="button" data-act="demo">Load demo</button>'}<button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
+
+  // A session bot the user removed doesn't walk back in by itself when its session moves on.
+  const forget = (b) => { if (b.session) state.gone = [...new Set([...(state.gone || []), b.session])].slice(-500); };
 
   // ---------- actions (shared by the UI and the chat) ----------
   function apply(a) {
@@ -271,7 +274,7 @@
       if (!b.session) b.updated = new Date().toISOString();
       return 'Updated: ' + b.name;
     }
-    if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
+    if (a.type === 'remove_bot') { const b = botOf(a.id); if (!b) return null; forget(b); state.bots = state.bots.filter((x) => x !== b); return 'Removed: ' + b.name; }
     if (a.type === 'add_room') { const r = { id: a.id && !roomOf(a.id) ? String(a.id) : uid('r'), name: a.name || 'New room', color: a.color || COLORS[state.rooms.length % COLORS.length], theme: OA.THEMES[a.theme] ? a.theme : 'lounge' }; state.rooms.push(r); return 'Added room: ' + r.name; }
     if (a.type === 'update_room') { const r = findRoom(a.id); if (!r) return null; ['name', 'color'].forEach((k) => { if (ch[k]) r[k] = ch[k]; }); if (OA.THEMES[ch.theme]) r.theme = ch.theme; return 'Updated room: ' + r.name; }
     if (a.type === 'add_item' || a.type === 'remove_item') {
@@ -329,33 +332,83 @@
   }
 
   // ---------- build from local sessions (desktop) ----------
-  let plan = null, sessions = [];
+  // `from` is where the plan's entries came from: 'local' (sessions on this computer) or an export ('Claude', 'ChatGPT').
+  let plan = null, sessions = [], from = 'local';
   async function scan() {
     try { sessions = await invoke('local_sessions'); } catch (e) { sessions = []; }
-    openPlan(6);
+    from = 'local'; openPlan(6);
   }
   function openPlan(perRoom) {
     plan = OA.buildPlan(sessions, state, perRoom);
-    const found = sessions.length, n = plan.rooms.length;
-    form.innerHTML = `<h2>Build from my sessions</h2>
-      ${n ? `<p class="hint">Found ${found} ${found === 1 ? 'session' : 'sessions'} from Claude Code and Codex on this computer. Each project folder becomes a room. Untick what you don't want.</p>
+    const found = sessions.length, n = plan.rooms.length, local = from === 'local';
+    const what = local ? (found === 1 ? 'session' : 'sessions') : (found === 1 ? 'chat' : 'chats');
+    form.innerHTML = `<h2>${local ? 'Build from my sessions' : `Bring in your ${esc(from)} chats`}</h2>
+      ${n ? `<p class="hint">${local ? `Found ${found} ${what} from Claude Code and Codex on this computer. Each project folder becomes a room.` : `Found ${found} ${what} in your ${esc(from)} export. ${plan.rooms.length > 1 ? 'Each project becomes a room.' : 'They move into one room.'} Each bot opens its chat in ${esc(from)}.`} Untick what you don't want.</p>
       <label class="f">Bots per room (newest first)<input type="number" id="pPer" min="1" max="50" value="${perRoom}"></label>
       <ul class="plan">${plan.rooms.map((r, i) => `<li><label><input type="checkbox" class="pRoom" value="${esc(r.key)}"${i < 8 ? ' checked' : ''}>
-        <b>${esc(r.name)}</b> <span class="hint">${r.existing ? 'existing room' : 'new room'} · ${r.sessions.length} of ${r.total} sessions</span></label>
+        <b>${esc(r.name)}</b> <span class="hint">${r.existing ? 'existing room' : 'new room'} · ${r.sessions.length} of ${r.total} ${what}</span></label>
         <div class="pTitles">${r.sessions.slice(0, 3).map((s) => `<span dir="auto">${esc(s.title)}</span>`).join('')}${r.sessions.length > 3 ? `<span>+${r.sessions.length - 3} more</span>` : ''}</div></li>`).join('')}</ul>`
-      : `<p class="hint">${found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
-      <p class="hint">Sessions are only read on this computer. Nothing is uploaded.</p>
+      : `<p class="hint">${!local ? `Every chat in this export is already in your office.` : found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
+      <p class="hint">${local ? 'Sessions are only read on this computer.' : 'The export is read in this browser.'} Nothing is uploaded.</p>
       <div class="end">${n ? '<button class="btn primary" type="submit">Build office</button>' : ''}<button class="btn" type="button" data-act="cancel">${n ? 'Cancel' : 'Close'}</button></div>`;
     form.dataset.kind = 'plan'; if (!dlg.open) dlg.showModal();
   }
+  // ---------- bring in bots ----------
+  // The office's front desk: every way a chat can join, in one place. Coding agents on this
+  // computer come in by themselves (desktop); Claude.ai and ChatGPT don't let other apps list
+  // your chats, so they come in from the export each one gives you; anything else by its link.
+  const EXPORTS = {
+    Claude: { where: 'Settings › Privacy', url: 'https://claude.ai/settings/data-privacy-controls' },
+    ChatGPT: { where: 'Settings › Data controls', url: 'https://chatgpt.com/#settings/DataControls' },
+  };
+  function openBringIn(note) {
+    const desk = (name, title, body, actions) => `<li class="desk" data-from="${esc(name)}">${typeChar(name)}<div><b>${title}</b><p class="hint">${body}</p><div class="row">${actions}</div></div></li>`;
+    const exp = (name) => desk(name, `${name} chats`,
+      `${name} doesn't let other apps see your chats, so they come in with your export. In ${name}, open <a href="${EXPORTS[name].url}" target="_blank" rel="noopener">${EXPORTS[name].where}</a> › <b>Export data</b>, and bring in the ZIP it emails you.`,
+      `<label class="btn small primary">Bring in the ZIP<input type="file" class="bExport" accept=".zip,.json,application/zip,application/json" hidden></label>`);
+    form.innerHTML = `<h2>Bring in bots</h2>
+      <p class="hint">Every chat becomes a bot with a desk in your office. Where are they coming from?</p>
+      ${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
+      <ul class="desks">
+        ${desk('Claude Code', 'Claude Code and Codex', desktop
+          ? 'They come in by themselves: a new session takes a desk in its project’s room, and one from a new project waits at the door.'
+          : 'They come in by themselves in the desktop app, which reads the sessions on your computer and keeps their status up to date.',
+          desktop ? '<button class="btn small primary" type="button" data-act="scan">Choose rooms</button>' : '<a class="btn small" href="https://cubicle-ai.com/#download" target="_blank" rel="noopener">Get the desktop app</a>')}
+        ${exp('Claude')}
+        ${exp('ChatGPT')}
+        ${desk('Other', 'Gemini, Grok or any other chat', 'Copy the chat’s link and it gets its own bot.', '<button class="btn small" type="button" data-act="bylink">Add by link</button>')}
+      </ul>
+      <p class="hint">You can also drop an export anywhere on the office. It is read in this browser; nothing is uploaded.</p>
+      <div class="end"><button class="btn" type="button" data-act="cancel">Close</button></div>`;
+    form.dataset.kind = 'bring'; if (!dlg.open) dlg.showModal();
+  }
+  async function bringExport(file) {
+    try {
+      const out = await OA.readExport(file);
+      sessions = out.chats; from = out.tool; openPlan(12);
+    } catch (e) { openBringIn(`Couldn't bring in ${file.name}: ${e.message}.`); }
+  }
+  // Drop an export on the page.
+  addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); bringExport(f); });
+
   if (desktop) {
     $('emptyOffice').querySelector('.row').insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-act="scan">Build from my sessions</button>');
-    $('emptyOffice').querySelector('[data-act=room]').classList.remove('primary');
+    $('emptyOffice').querySelectorAll('.row .primary:not([data-act=scan])').forEach((b) => b.classList.remove('primary'));
     // Keep bots that came from local sessions up to date.
     const refresh = async () => {
       try {
         const before = Object.fromEntries(state.bots.map((b) => [b.id, b.status]));
-        if (!OA.refreshFromSessions(state, await invoke('local_sessions'))) return;
+        const list = await invoke('local_sessions');
+        // First run: offer to build the office straight away, once.
+        if (!state.autoSince) {
+          state.autoSince = Date.now(); save();
+          if (!state.rooms.length && !state.demo && list.length && !dlg.open) { sessions = list; from = 'local'; openPlan(6); }
+        }
+        const { join, door } = state.demo ? { join: [], door: [] } : OA.arrivals(list, state);
+        join.forEach(apply);
+        showDoor(door.length);
+        if (!OA.refreshFromSessions(state, list) && !join.length) return;
         save(); render();
         if (state.settings.notify) {
           for (const b of OA.turnedToWait(before, state.bots)) {
@@ -366,8 +419,15 @@
       } catch (e) { /* ignore */ }
     };
     refresh(); setInterval(refresh, 15000);
+    $('door').addEventListener('click', scan);
     // Links open in the user's browser, not inside the app window.
     document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { e.preventDefault(); openLink(a.href); } });
+  }
+
+  // Sessions from a project with no room yet wait at the door, in the header.
+  function showDoor(n) {
+    const d = $('door'); d.hidden = !n;
+    d.textContent = n === 1 ? '1 new bot at the door' : n + ' new bots at the door';
   }
 
   // ---------- events ----------
@@ -394,9 +454,11 @@
     if (a === 'room') openAddRoom();
     if (a === 'demo') enterDemo();
     if (a === 'scan') scan();
+    if (a === 'bring') openBringIn();
   });
   document.querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) { ui.tab = t.dataset.tab; renderTab(); } });
   $('addBot').addEventListener('click', openAddBot);
+  $('bringIn').addEventListener('click', () => openBringIn());
   $('addRoom').addEventListener('click', openAddRoom);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.open) { ui.sel = null; ui.room = 'all'; render(); } });
 
@@ -463,7 +525,8 @@
     const act = btn.dataset.act;
     if (act === 'new') openAddBot();
     if (act === 'scan') scan();
-    if (act === 'delete' && b) { state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
+    if (act === 'delete' && b) { forget(b); state.bots = state.bots.filter((x) => x !== b); ui.sel = null; save(); render(); }
+    if (act === 'bring') openBringIn();
     if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
     if (act === 'delitem') { const r = roomOf(btn.closest('[data-room]').dataset.room); r.items.splice(+btn.dataset.i, 1); save(); render(); renderTab(); }
     if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
@@ -482,11 +545,14 @@
   form.addEventListener('click', (e) => {
     const btn = e.target.closest('button'); if (!btn) return;
     if (btn.dataset.act === 'cancel') { dlg.close(); return; }
+    if (btn.dataset.act === 'scan') { scan(); return; }
+    if (btn.dataset.act === 'bylink') { dlg.close(); openAddBot(); return; }
     const segEl = btn.closest('.seg, .swatches'); if (segEl && btn.dataset.v) segEl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === btn));
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const pick = (id) => form.querySelector(`#${id} [aria-pressed=true]`)?.dataset.v;
+    if (form.dataset.kind === 'bring') return;
     if (form.dataset.kind === 'plan') {
       const pick = new Set([...form.querySelectorAll('.pRoom:checked')].map((x) => x.value));
       OA.planActions(plan, pick, state).forEach(apply);
@@ -501,6 +567,7 @@
     }
     dlg.close(); save(); render();
   });
+  form.addEventListener('change', (e) => { if (e.target.classList.contains('bExport') && e.target.files[0]) bringExport(e.target.files[0]); });
   form.addEventListener('change', (e) => { if (e.target.type === 'color') e.target.closest('.swatches')?.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); });
 
   $('demoBar').addEventListener('click', (e) => { if (e.target.closest('[data-act=exitdemo]')) exitDemo(); });

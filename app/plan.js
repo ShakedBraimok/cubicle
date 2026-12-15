@@ -12,7 +12,8 @@
   function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
   /**
-   * sessions: [{tool, id, title, cwd, project, updated_ms, status, resume}]
+   * sessions: [{tool, id, title, cwd, project, updated_ms, status, resume}], or chats from an
+   * export (imports.js), which carry a link instead of a resume command.
    * state: the office (rooms, bots)
    * perRoom: newest sessions kept per project
    * Returns {rooms: [{key, name, existing, total, sessions: [...]}]}, biggest projects first.
@@ -20,7 +21,7 @@
    */
   OA.buildPlan = function (sessions, state, perRoom) {
     const max = Math.max(1, perRoom || 6);
-    const known = new Set((state.bots || []).map((b) => b.session).filter(Boolean));
+    const known = new Set((state.bots || []).flatMap((b) => [b.session, b.chat]).filter(Boolean));
     const groups = new Map();
     for (const s of sessions || []) {
       if (!s || !s.id || known.has(s.id)) continue;
@@ -56,13 +57,42 @@
         const h = hash(s.id);
         actions.push({
           type: 'add_bot', room, name: s.title || 'Untitled session', status: statusOf(s),
-          kind: s.tool, session: s.id, resume: s.resume || '', note: s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
+          kind: s.tool, note: s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
+          // A chat from an export opens by its link and its status stays the user's; a local session is followed.
+          ...(s.link ? { chat: s.id, link: s.link } : { session: s.id, resume: s.resume || '' }),
           updated: new Date(s.updated_ms || Date.now()).toISOString(),
           look: { shape: SHAPES[h % 4], eyes: EYES[(h >> 3) % 4] },
         });
       }
     }
     return actions;
+  };
+
+  /**
+   * New sessions since the office last looked (desktop). A session from a project that already
+   * has a room joins it by itself; one from a new project waits at the door until the user lets
+   * it in. Sessions whose bot the user deleted (state.gone) never come back by themselves.
+   * Returns {join: [add_bot actions], door: [sessions]}.
+   */
+  OA.arrivals = function (sessions, state) {
+    const since = state.autoSince || 0;
+    const known = new Set((state.bots || []).map((b) => b.session).filter(Boolean));
+    const gone = new Set(state.gone || []);
+    const join = [], door = [];
+    const fresh = (sessions || []).filter((s) => s && s.id && !known.has(s.id) && !gone.has(s.id) && (s.updated_ms || 0) > since);
+    const rooms = new Map((state.rooms || []).map((r) => [r.name.toLowerCase(), r]));
+    const byRoom = new Map();
+    for (const s of fresh) {
+      const r = rooms.get(((s.project || 'Unsorted').trim() || 'Unsorted').toLowerCase());
+      if (!r) { door.push(s); continue; }
+      if (!byRoom.has(r.name)) byRoom.set(r.name, []);
+      byRoom.get(r.name).push(s);
+    }
+    if (byRoom.size) {
+      const plan = { rooms: [...byRoom].map(([name, list]) => ({ key: name, name, existing: rooms.get(name.toLowerCase()).id, total: list.length, sessions: list })) };
+      join.push(...OA.planActions(plan, new Set(byRoom.keys()), state));
+    }
+    return { join, door };
   };
 
   /** The session file decides the status: the user never sets it for these bots. */

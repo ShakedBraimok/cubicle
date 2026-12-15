@@ -45,6 +45,12 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
 17. **The logo.** A bot sitting in its own isometric cubicle, with a status board on the wall in the three status colours (needs you, working, done) and a speech bubble that says it is working. Everything comes from `assets/logo.svg`, and `node scripts/brand.js` renders the app icon source, the README banner and the GitHub social preview from it.
 19. **Cubicle stays read-only.** It shows the state of every chat but never sends anything to an agent; to act, the user clicks the bot and opens its chat. What it adds on top is read from the same files: an opt-in desktop notification when a session bot turns to Needs you, and tokens by month (Claude Code: input + cache writes + output, once per message id; Codex: the last_token_usage of each token_count event, input minus cached + output). Only the new part of a growing file is read for tokens.
 
+20. **Chats come in by themselves wherever they can.** Founder's ask (15 Dec 2026): connecting should be automatic, and where it can't be, one clear button in the office's own words. How each kind joins now:
+    - Claude Code and Codex (desktop): automatic. The first run offers the build plan; a new session (changed since the office last looked) whose project already has a room joins it without asking; one from a new project waits "at the door" in the header until the user lets it in. Deleted session bots are remembered (`state.gone`) and stay out. This keeps decision 12: new rooms are never made without the plan.
+    - Claude.ai and ChatGPT: no way for another page to list your chats (no public API, no CORS, no session sharing), so they come in from the data export each one gives you (Claude: Settings › Privacy › Export data; ChatGPT: Settings › Data controls › Export data). `app/imports.js` reads the ZIP's `conversations.json` in the browser and the same plan dialog builds rooms from it. Each bot keeps the chat id in `chat` and opens `claude.ai/chat/<uuid>` or `chatgpt.com/c/<id>`; its status stays manual.
+    - Gemini, Grok, Perplexity, Copilot and anything else: one link at a time.
+    All of these live behind one header button, **Bring in bots**, a "front desk" dialog.
+
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 
 | Provider | Direct browser call | How |
@@ -74,6 +80,6 @@ The working name was OfficeAI, dropped because it suggests Microsoft Office. ope
 - Mac signing and notarisation need an Apple Developer account ($99 a year); the steps are in `docs/MAC_SIGNING.md` and the release workflow signs as soon as the secrets exist. Until then the Mac app is ad-hoc signed and shows a Gatekeeper warning on first open.
 - The Mac app renders with the system's Safari engine, which can be old. Avoid newer web features (a unit test checks for the known ones).
 - Landing page: planned by the user, linking to the fixed-name downloads.
-- Reading Claude.ai and ChatGPT conversations: possible later by signing in inside the desktop app, or from their data exports.
+- Reading Claude.ai and ChatGPT conversations live (status, new chats without a fresh export): possible later by signing in inside the desktop app. Exports are supported since decision 20.
 - Art style: the current look stays for now (decided 14 Dec 2026). Rather than redrawing everything, people will later restyle characters, rooms and furniture themselves by asking the LLM they already connect in Settings, so the work runs on their own tokens, not the project's.
 - Final default models per provider (the user can always change them in settings).

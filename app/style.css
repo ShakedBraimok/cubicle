@@ -164,3 +164,12 @@ label.check{display:flex;align-items:center;gap:8px;font-size:14px}
 .urow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;margin:4px 0}
 .urow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .urow i{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:var(--accent)}
+.desks{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:58vh;overflow:auto}
+.desk{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.desk>svg{width:30px;height:36px;flex:none}
+.desk p{margin:4px 0 8px}
+.desk a{color:inherit}
+.desk .btn{text-decoration:none}
+dialog .note{margin:0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:#f2a33a33;font-size:14px}
+.btn.door{border-style:dashed}
+.desk a.btn,.desk label.btn{display:inline-flex;align-items:center;cursor:pointer}
