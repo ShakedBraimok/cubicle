@@ -2,6 +2,7 @@
 (function () {
   const OA = window.OA, esc = OA.esc;
   const KEY = 'cubicle.v1';
+  const BEFORE_DEMO = 'cubicle.v1.beforeDemo'; // the user's own office, kept while the demo is open
   const $ = (id) => document.getElementById(id);
   const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 8);
   const COLORS = ['#3a7bd5', '#e39a24', '#e2574f', '#21998e', '#7a5af5', '#d9539a', '#5c8f2f', '#3b3f4e'];
@@ -66,7 +67,23 @@
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
   state = Object.assign(empty(), state || {});
   state.types = Object.assign(DEFAULT_TYPES(), state.types);
+  if (!state.demo && OA.looksLikeDemo(state)) state.demo = true;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage off */ } };
+
+  // ---------- demo ----------
+  // Loading the demo keeps the user's office aside; leaving it brings that back, with anything
+  // they added while trying the demo, and drops the sample rooms and bots.
+  const beforeDemo = () => { try { return JSON.parse(localStorage.getItem(BEFORE_DEMO)); } catch (e) { return null; } };
+  function enterDemo() {
+    if (!state.demo) { try { const { settings, ...mine } = state; localStorage.setItem(BEFORE_DEMO, JSON.stringify(mine)); } catch (e) { /* storage off */ } }
+    const keep = state.settings; state = demo(); state.settings = keep;
+    ui.sel = null; ui.room = 'all'; save(); render();
+  }
+  function exitDemo() {
+    state = OA.leaveDemo(state, beforeDemo(), empty());
+    try { localStorage.removeItem(BEFORE_DEMO); } catch (e) { /* storage off */ }
+    ui.sel = null; ui.room = 'all'; save(); render();
+  }
 
   // ---------- desktop (Tauri) ----------
   // The same page runs in the browser and in the desktop app; only the desktop app can read local sessions.
@@ -117,6 +134,7 @@
     $('nav').innerHTML = state.rooms.length ? `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">Whole office</button>` +
       state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') : '';
     $('emptyOffice').hidden = state.rooms.length > 0;
+    $('demoBar').hidden = !state.demo;
     if (!state.rooms.length) {
       $('worksWith').innerHTML = '<span class="label">Works with</span>' + Object.keys(state.types).map((n) =>
         `<span class="tool">${typeChar(n)}${n === 'Other' ? 'any link' : esc(n)}</span>`).join('');
@@ -229,7 +247,7 @@
       <h3>Office</h3>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
       <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete room">×</button></div>
         <div class="items" data-room="${esc(r.id)}">${(r.items || []).filter((t) => OA.ITEMS[t]).map((t, i) => `<button type="button" class="item" data-act="delitem" data-i="${i}" aria-label="Remove ${esc(OA.ITEMS[t].label)}">${esc(OA.ITEMS[t].label)} <span aria-hidden="true">×</span></button>`).join('')}<select class="addItem" aria-label="Add something to ${esc(r.name)}"><option value="">+ Add a thing…</option>${Object.entries(OA.ITEMS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
-      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}<button class="btn small" type="button" data-act="demo">Load demo</button><button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
+      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}${state.demo ? '<button class="btn small" type="button" data-act="exitdemo">Exit demo</button>' : '<button class="btn small" type="button" data-act="demo">Load demo</button>'}<button class="btn small danger" type="button" data-act="clear">Clear office</button></div>`;
   }
 
   // ---------- actions (shared by the UI and the chat) ----------
@@ -286,7 +304,7 @@
     } catch (e) {
       state.chat.push({ role: 'assistant', content: p.label + ' error: ' + e.message, err: true });
     }
-    ui.busy = false; state.demo = false; save(); render();
+    ui.busy = false; save(); render();
   }
 
   // ---------- dialogs ----------
@@ -374,7 +392,7 @@
   $('emptyOffice').addEventListener('click', (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'room') openAddRoom();
-    if (a === 'demo') { state = demo(); save(); render(); }
+    if (a === 'demo') enterDemo();
     if (a === 'scan') scan();
   });
   document.querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) { ui.tab = t.dataset.tab; renderTab(); } });
@@ -450,7 +468,8 @@
     if (act === 'delitem') { const r = roomOf(btn.closest('[data-room]').dataset.room); r.items.splice(+btn.dataset.i, 1); save(); render(); renderTab(); }
     if (act === 'delroom') { const id = btn.closest('[data-room]').dataset.room; state.rooms = state.rooms.filter((r) => r.id !== id); state.bots = state.bots.filter((x) => x.room !== id); save(); render(); }
     if (act === 'copy') { const { settings, chat, ...data } = state; navigator.clipboard?.writeText(JSON.stringify(data, null, 2)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
-    if (act === 'demo') { const keep = state.settings; state = demo(); state.settings = keep; ui.sel = null; ui.room = 'all'; save(); render(); }
+    if (act === 'demo') enterDemo();
+    if (act === 'exitdemo') exitDemo();
     if (act === 'clear') { const keep = state.settings; state = empty(); state.settings = keep; ui.sel = null; ui.room = 'all'; save(); render(); }
   });
 
@@ -480,9 +499,11 @@
       const custom = form.querySelector('#rnColor input[type=color]');
       apply({ type: 'add_room', name: $('rnName').value.trim(), theme: pick('rnTheme'), color: pick('rnColor') || custom.value });
     }
-    state.demo = false; dlg.close(); save(); render();
+    dlg.close(); save(); render();
   });
   form.addEventListener('change', (e) => { if (e.target.type === 'color') e.target.closest('.swatches')?.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); });
+
+  $('demoBar').addEventListener('click', (e) => { if (e.target.closest('[data-act=exitdemo]')) exitDemo(); });
 
   render();
 })();
