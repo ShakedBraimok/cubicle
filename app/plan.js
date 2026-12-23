@@ -8,8 +8,12 @@
   const SHAPES = ['blob', 'box', 'tall', 'round'];
   const EYES = ['dot', 'happy', 'wide', 'visor'];
 
+  // The room built for a project keeps its id when the user renames it, so later chats still find it.
+  const roomId = (key) => 'r_' + hash(key).toString(36);
   // A small stable number from a string, so the same session always gets the same look.
   function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+
+  const roomFor = (state, key) => (state.rooms || []).find((r) => r.name.toLowerCase() === key.toLowerCase()) || (state.rooms || []).find((r) => r.id === roomId(key));
 
   /**
    * sessions: [{tool, id, title, cwd, project, updated_ms, status, resume}], or chats from an
@@ -21,7 +25,7 @@
    */
   OA.buildPlan = function (sessions, state, perRoom) {
     const max = Math.max(1, perRoom || 6);
-    const known = new Set((state.bots || []).flatMap((b) => [b.session, b.chat]).filter(Boolean));
+    const known = new Set((state.bots || []).flatMap((b) => [b.session, b.chat, OA.chatIdOf(b.link)]).filter(Boolean));
     const groups = new Map();
     for (const s of sessions || []) {
       if (!s || !s.id || known.has(s.id)) continue;
@@ -31,7 +35,7 @@
     }
     const rooms = [...groups.entries()].map(([key, list]) => {
       list.sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0));
-      const existing = (state.rooms || []).find((r) => r.name.toLowerCase() === key.toLowerCase());
+      const existing = roomFor(state, key);
       return { key, name: existing ? existing.name : key, existing: existing ? existing.id : null, total: list.length, sessions: list.slice(0, max) };
     });
     rooms.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
@@ -49,7 +53,7 @@
       if (!pick.has(r.key)) continue;
       let room = r.existing;
       if (!room) {
-        room = 'r_' + hash(r.key).toString(36);
+        room = roomId(r.key);
         actions.push({ type: 'add_room', id: room, name: r.name, color: ROOM_COLORS[n % ROOM_COLORS.length], theme: THEMES[n % THEMES.length] });
         n++;
       }
@@ -59,8 +63,9 @@
           type: 'add_bot', room, name: s.title || 'Untitled session', status: statusOf(s),
           kind: s.tool, note: s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
           // A chat from an export opens by its link and its status stays the user's; a local session is followed.
-          ...(s.link ? { chat: s.id, link: s.link } : { session: s.id, resume: s.resume || '' }),
-          updated: new Date(s.updated_ms || Date.now()).toISOString(),
+          ...(s.link ? { chat: s.id, link: s.link, ...('followed' in s ? { web: s.followed ? statusOf(s) : '' } : {}) } : { session: s.id, resume: s.resume || '' }),
+          // Chats only seen in a site's sidebar have no time.
+          updated: 'followed' in s && !s.updated_ms ? '' : new Date(s.updated_ms || Date.now()).toISOString(),
           look: { shape: SHAPES[h % 4], eyes: EYES[(h >> 3) % 4] },
         });
       }
@@ -69,27 +74,26 @@
   };
 
   /**
-   * New sessions since the office last looked (desktop). A session from a project that already
+   * New sessions (desktop) or opened chats (extension) since the office last looked. A session from a project that already
    * has a room joins it by itself; one from a new project waits at the door until the user lets
    * it in. Sessions whose bot the user deleted (state.gone) never come back by themselves.
    * Returns {join: [add_bot actions], door: [sessions]}.
    */
   OA.arrivals = function (sessions, state) {
     const since = state.autoSince || 0;
-    const known = new Set((state.bots || []).map((b) => b.session).filter(Boolean));
+    const known = new Set((state.bots || []).flatMap((b) => [b.session, b.chat, OA.chatIdOf(b.link)]).filter(Boolean));
     const gone = new Set(state.gone || []);
     const join = [], door = [];
     const fresh = (sessions || []).filter((s) => s && s.id && !known.has(s.id) && !gone.has(s.id) && (s.updated_ms || 0) > since);
-    const rooms = new Map((state.rooms || []).map((r) => [r.name.toLowerCase(), r]));
     const byRoom = new Map();
     for (const s of fresh) {
-      const r = rooms.get(((s.project || 'Unsorted').trim() || 'Unsorted').toLowerCase());
+      const r = roomFor(state, (s.project || 'Unsorted').trim() || 'Unsorted');
       if (!r) { door.push(s); continue; }
-      if (!byRoom.has(r.name)) byRoom.set(r.name, []);
-      byRoom.get(r.name).push(s);
+      if (!byRoom.has(r.id)) byRoom.set(r.id, []);
+      byRoom.get(r.id).push(s);
     }
     if (byRoom.size) {
-      const plan = { rooms: [...byRoom].map(([name, list]) => ({ key: name, name, existing: rooms.get(name.toLowerCase()).id, total: list.length, sessions: list })) };
+      const plan = { rooms: [...byRoom].map(([id, list]) => ({ key: id, name: id, existing: id, total: list.length, sessions: list })) };
       join.push(...OA.planActions(plan, new Set(byRoom.keys()), state));
     }
     return { join, door };

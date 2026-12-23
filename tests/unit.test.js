@@ -10,7 +10,7 @@ function load() {
   const ctx = { window: {}, console, TextDecoder, Blob, Response, DecompressionStream };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  for (const f of ['office.js', 'llm.js', 'plan.js', 'imports.js', 'demo.js']) {
+  for (const f of ['office.js', 'llm.js', 'plan.js', 'imports.js', 'web.js', 'demo.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), ctx, { filename: f });
   }
   return ctx.window.OA;
@@ -122,7 +122,7 @@ test('app code avoids web features older Safari lacks', () => {
     [/:has\(/, ':has() (Safari 15.4 lacks it)'], [/@container/, 'container queries (Safari 16)'], [/text-wrap/, 'text-wrap (Safari 17.4)']]) {
     assert.doesNotMatch(css, re, 'style.css uses ' + what);
   }
-  const js = ['office.js', 'llm.js', 'plan.js', 'imports.js', 'app.js'].map(read).join('\n');
+  const js = ['office.js', 'llm.js', 'plan.js', 'imports.js', 'web.js', 'app.js'].map(read).join('\n');
   for (const [re, what] of [[/\.at\(/, 'Array.at'], [/structuredClone/, 'structuredClone'], [/\.toSorted\(|\.findLast\(/, 'ES2023 array methods'], [/\?\?=|\|\|=|&&=/, 'logical assignment']]) {
     assert.doesNotMatch(js, re, 'app code uses ' + what);
   }
@@ -303,4 +303,69 @@ test('zipEntries and zipText open a deflated ZIP', async () => {
   assert.deepEqual(Object.keys(entries), ['x/conversations.json']);
   assert.equal(await OA.zipText(ab, entries['x/conversations.json']), '[{"id":"c1"}]');
   assert.throws(() => OA.zipEntries(new ArrayBuffer(40)), /not a ZIP/);
+});
+
+// ---------- browser extension ----------
+const ext = {};
+for (const f of ['read.js', 'merge.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'extension', f), 'utf8'), Object.assign(ext, { URL }));
+const { merge } = ext.CubicleMerge;
+const GPT = 'https://chatgpt.com';
+const seen = (id, title, more) => ({ id, title, project: '', link: `${GPT}/c/${id}`, ...more });
+
+test('extension: chat addresses are recognised on each site, and nothing else', () => {
+  const at = (host, p) => plain(ext.CubicleRead.siteOf(host).chat(p) || null);
+  assert.equal(at('chatgpt.com', '/c/abc12345-1').id, 'abc12345-1');
+  assert.deepEqual(at('chatgpt.com', '/g/g-p-0a1b2c-recipe-app/c/abc12345'), { id: 'abc12345', projectId: 'g-p-0a1b2c', project: 'recipe app' });
+  assert.equal(at('chatgpt.com', '/g/g-Xyz-some-gpt/c/abc12345').project, '', 'a custom GPT is not a project');
+  assert.equal(at('chatgpt.com', '/share/abc12345'), null);
+  assert.equal(at('claude.ai', '/chat/01234567-89ab-cdef-0123-456789abcdef').id, '01234567-89ab-cdef-0123-456789abcdef');
+  assert.equal(at('claude.ai', '/new'), null);
+  assert.equal(at('gemini.google.com', '/u/1/app/0123456789abcdef').id, '0123456789abcdef');
+  assert.equal(at('gemini.google.com', '/app'), null);
+  assert.equal(ext.CubicleRead.siteOf('example.com'), null);
+});
+
+test('extension: merge keeps names, follows the open chat, and refuses links to other sites', () => {
+  let s = merge({}, { chats: [seen('aaaaaaaa', 'One', { project: 'P' }), seen('bbbbbbbb', 'Two')], open: null }, GPT, 1000);
+  assert.equal(s.aaaaaaaa.updated_ms, 0, 'a chat only listed in the sidebar has no time');
+  s = merge(s, { chats: [seen('aaaaaaaa', '')], open: { id: 'aaaaaaaa', status: 'work' } }, GPT, 2000);
+  assert.deepEqual([s.aaaaaaaa.title, s.aaaaaaaa.project, s.aaaaaaaa.status, s.aaaaaaaa.updated_ms], ['One', 'P', 'work', 2000]);
+  s = merge(s, { chats: [seen('aaaaaaaa', 'One')], open: { id: 'aaaaaaaa', status: 'work' } }, GPT, 3000);
+  assert.deepEqual([s.aaaaaaaa.updated_ms, s.aaaaaaaa.beat_ms], [2000, 3000]);
+  assert.equal(Object.keys(merge({}, { chats: [seen('cccccccc', 'x', { link: 'https://evil.example/c/cccccccc' })] }, GPT, 1)).length, 0);
+  assert.equal(Object.keys(merge({}, { chats: [seen('cccccccc', 'x')] }, 'https://evil.example', 1)).length, 0);
+});
+
+test('extension: listed chats fill the plan, opened ones join by themselves, a renamed room still gets its chats', () => {
+  const now = Date.now();
+  const store = merge({}, { chats: [seen('aaaaaaaa', 'One'), seen('bbbbbbbb', 'Two')], open: null }, GPT, now - 9000);
+  let list = OA.webList(store, now);
+  const state = { rooms: [], bots: [], autoSince: now - 5000 };
+  const add = OA.planActions(OA.buildPlan(list, state, 12), new Set(['ChatGPT chats']), state);
+  assert.deepEqual(plain(add.map((a) => a.name)), ['ChatGPT chats', 'One', 'Two']);
+  assert.equal(add[1].updated, '', 'no made-up time');
+  state.rooms.push({ id: add[0].id, name: 'Everyday' });
+  assert.equal(OA.arrivals(list, state).join.length + OA.arrivals(list, state).door.length, 0, 'sidebar chats do not flood in');
+  list = OA.webList(merge(store, { chats: [seen('dddddddd', 'New')], open: { id: 'dddddddd', status: 'done' } }, GPT, now), now);
+  assert.deepEqual(plain(OA.arrivals(list, state).join.map((a) => [a.room, a.chat])), [[add[0].id, 'dddddddd']]);
+  state.gone = ['dddddddd'];
+  assert.equal(OA.arrivals(list, state).join.length, 0, 'a deleted bot stays out');
+  state.bots.push({ link: `${GPT}/g/g-p-0a-x/c/dddddddd` });
+  assert.equal(OA.chatsWithoutBot('new chatgpt', state, list).length, 0, 'found by its link');
+  assert.deepEqual(plain(OA.chatsWithoutBot('ONE', state, list).map((c) => c.id)), ['aaaaaaaa']);
+});
+
+test('extension: status follows the chat, and a status set by hand stays until the chat moves', () => {
+  const now = Date.now(), b = { chat: 'aaaaaaaa', name: 'Untitled chat', webName: 'Untitled chat', webStatus: '', status: 'wait' };
+  const state = { bots: [b] };
+  const at = (status, t, title = 'One') => OA.refreshFromWeb(state, OA.webList({ a: { id: 'aaaaaaaa', tool: 'ChatGPT', title, link: 'x', status, updated_ms: t, beat_ms: t } }, now));
+  at('done', now);
+  assert.deepEqual([b.name, b.status], ['One', 'wait'], 'first seen idle: the name follows, the status stays');
+  at('work', now); assert.equal(b.status, 'work');
+  at('done', now); assert.equal(b.status, 'done');
+  b.status = 'sched'; b.name = 'Mine';
+  assert.equal(at('done', now, 'Two'), 0);
+  assert.deepEqual([b.name, b.status], ['Mine', 'sched']);
+  at('work', now);
+  at('work', now - 10 * 60000); assert.equal(b.status, 'done', 'its tab was closed while it worked');
 });

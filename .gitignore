@@ -3,3 +3,4 @@ node_modules/
 smoke.log
 smoke.png
 /_site
+/_extension

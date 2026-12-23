@@ -13,6 +13,7 @@ Read `docs/CONTEXT.md` first: it holds the idea, the decisions and the open ques
 - Bot types (ChatGPT, Claude, Gemini...) are found from the link and each has a colour and an emblem. Never ship company logos; users may upload their own image per type.
 - The office look is our own. Do not copy other agent-office designs.
 - The desktop app (`src-tauri/`, Tauri 2) wraps `app/` unchanged. Anything desktop-only goes behind `window.__TAURI__` so the browser version keeps working. The Rust side only reads local session files and never sends them anywhere.
+- The browser extension (`extension/`) wraps `app/` unchanged; `npm run extension` puts it together in `_extension/`. Anything extension-only in `app/` goes behind `ext`. It reads chat names, links and working state only, never messages, and sends nothing anywhere.
 - Pure logic goes where it can be tested without a browser (like `app/plan.js`). Before pushing: `npm run check` (lint, unit, browser tests), and in `src-tauri/` `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. CI runs the same.
 - Every user-facing change gets a line under Unreleased in `CHANGELOG.md`. Versions are changed only with `npm run version X.Y.Z`. A release is a pushed `vX.Y.Z` tag, which builds and publishes the GitHub Release.
 - Brand images all come from `assets/logo.svg`. After changing it, run `node scripts/brand.js`, then `npx tauri icon assets/icon.png -o src-tauri/icons` (delete the android and ios folders it makes).

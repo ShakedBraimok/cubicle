@@ -41,6 +41,7 @@
       <svg viewBox="-30 -44 60 52" aria-hidden="true"><ellipse cx="0" cy="4" rx="20" ry="6" fill="#0002"/><path d="M-16,4 C-18,-30 18,-30 16,4 Z" fill="#7a5af5" stroke="#2b2833" stroke-width="2.5"/><circle cx="-6" cy="-11" r="3.2" fill="#fff"/><circle cx="6" cy="-11" r="3.2" fill="#fff"/><circle cx="-5.4" cy="-10.6" r="1.6" fill="#2b2833"/><circle cx="6.6" cy="-10.6" r="1.6" fill="#2b2833"/></svg>
       <h2>Your office is empty</h2>
       <p>Every AI chat you have, in one office: a room for each project, a character for each conversation. Rooms, colours and characters are all yours to design.</p>
+      <p class="extHint" id="extHint" hidden>Open ChatGPT, Claude or Gemini in another tab and your chats come in by themselves. If one was already open, reload it once.</p>
       <div class="worksWith" id="worksWith"></div>
       <div class="row"><button class="btn primary" type="button" data-act="bring">Bring in bots</button><button class="btn" type="button" data-act="room">+ Add a room</button><button class="btn" type="button" data-act="demo">Load demo office</button></div>
     </div>
@@ -58,9 +59,11 @@
 </main>
 
 <section class="dock" aria-label="All bots">
+  <input type="search" id="find" class="find" placeholder="Search your chats by name, room or tool" aria-label="Search your chats" autocomplete="off">
   <div class="filters" id="filters"></div>
   <div class="types" id="types" aria-label="Filter by AI tool"></div>
   <div class="list" id="list"></div>
+  <div class="others" id="others"></div>
 </section>
 
 <footer class="foot">Cubicle · open source · Everything is saved in this browser only, and your keys go only to the provider you choose.</footer>
@@ -73,6 +76,7 @@
 <script src="llm.js"></script>
 <script src="plan.js"></script>
 <script src="imports.js"></script>
+<script src="web.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
 </body>

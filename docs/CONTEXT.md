@@ -51,6 +51,14 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
     - Gemini, Grok, Perplexity, Copilot and anything else: one link at a time.
     All of these live behind one header button, **Bring in bots**, a "front desk" dialog.
 
+21. **A browser extension brings in the web chats.** (Chosen 23 Dec 2026, after market research; trial version, not published.) `extension/` reads the sidebar and the open chat on chatgpt.com, claude.ai and gemini.google.com: names, projects, links, and whether an answer is being written. It never reads messages, never clicks or sends, never calls the sites' own APIs, and skips temporary and incognito chats.
+    - `npm run extension` puts it together in `_extension/` with `app/` unchanged as its office page. Anything extension-only in `app/` sits behind `ext` in `app/app.js`; the pure logic is in `app/web.js` and `extension/merge.js`.
+    - It follows decisions 12 and 20: the first look offers the plan, then a chat the user *opens* joins its room or waits at the door. Chats only listed in a sidebar are found by the search but don't flood the office.
+    - Status: Working while the site shows an answer being written, Done when it ends or its tab goes quiet for 3 minutes. A status set by hand stays until the chat works again.
+    - All site selectors are in `extension/read.js`. They came from other open-source extensions and are tested on local copies, so they can break when a site changes.
+    - Known risk: OpenAI's terms forbid extracting data automatically. Reading only what is on screen lowers that risk but does not remove it; check again before publishing in a store.
+    - Not done: talking to the desktop app, reading message text for search, and store publishing.
+
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 
 | Provider | Direct browser call | How |
@@ -80,6 +88,7 @@ The working name was OfficeAI, dropped because it suggests Microsoft Office. ope
 - Mac signing and notarisation need an Apple Developer account ($99 a year); the steps are in `docs/MAC_SIGNING.md` and the release workflow signs as soon as the secrets exist. Until then the Mac app is ad-hoc signed and shows a Gatekeeper warning on first open.
 - The Mac app renders with the system's Safari engine, which can be old. Avoid newer web features (a unit test checks for the known ones).
 - Landing page: planned by the user, linking to the fixed-name downloads.
+- The name: another open-source agent office called Cubicle (caglarutkuguler/cubicle, since September 2026) exists. Decide before publishing the extension in a store.
 - Reading Claude.ai and ChatGPT conversations live (status, new chats without a fresh export): possible later by signing in inside the desktop app. Exports are supported since decision 20.
 - Art style: the current look stays for now (decided 14 Dec 2026). Rather than redrawing everything, people will later restyle characters, rooms and furniture themselves by asking the LLM they already connect in Settings, so the work runs on their own tokens, not the project's.
 - Final default models per provider (the user can always change them in settings).

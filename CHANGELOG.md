@@ -6,6 +6,8 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- **Browser extension (first trial version, not in the Chrome Web Store yet):** chats from ChatGPT, Claude and Gemini come into the office by themselves. The first time, it offers to build the office from them; after that a chat you open takes a desk in its project's room, and turns to Working and Done while its tab is open. It reads only chat names, projects, links and whether an answer is being written, never the messages, and sends nothing anywhere.
+- One search box over every chat in the office, by name, room, tool or note. In the extension it also finds chats that have no bot yet.
 - **Bring in bots**, a new button in the header and on the empty office: one place that shows how every kind of chat joins the office. Claude.ai and ChatGPT chats come in from the data export each one gives you (drop the ZIP on the dialog or anywhere on the office); each chat becomes a bot that opens it. The export is read in your browser and never uploaded.
 - Desktop: Claude Code and Codex sessions now come in by themselves. On the first run the office offers to build itself from your sessions; after that, a new session takes a desk in its project's room on its own, and one from a project with no room yet waits at the door (a button in the header). A session bot you delete stays out.
 - Things for your rooms: plants, lamps, sofas, bookshelves, coffee machines, water coolers, beanbags, whiteboards, posters and clocks. Add them in Settings › Rooms or ask the office chat ("put a plant and a whiteboard in Research"). The demo rooms come furnished.
@@ -14,6 +16,8 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Fixed
 
+- Bringing in the same export twice no longer offers chats that already have a bot.
+- A room built from a project keeps receiving its new sessions after you rename it.
 - You can now leave the demo office: a bar above the office (and Settings › Backup) has Exit demo, which brings back the office you had before loading the demo, keeps anything you added while trying it, and removes the sample rooms and bots. Loading the demo no longer wipes your office.
 - Sofas in lounge rooms were drawn black.
 - Deleting a room was hard to find and happened at once, taking its bots with it. Open a room and press Delete room (also in Settings › Rooms, or ask the chat): it asks first, and lets you move the room's bots to another room or delete them too.

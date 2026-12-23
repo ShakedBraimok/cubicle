@@ -62,11 +62,22 @@ The session files are only read on your computer. Nothing is uploaded.
 
 Open `app/index.html` in a browser. That's it. Click **Load demo office** to look around first. The browser version has everything except reading local sessions.
 
+## Browser extension (trial)
+
+The extension brings your ChatGPT, Claude and Gemini chats into the office by themselves. It is not in the Chrome Web Store yet; to try it in Chrome, Edge or Brave:
+
+1. Run `npm run extension`, which makes the `_extension` folder.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick that folder.
+3. Open ChatGPT, Claude or Gemini (reload tabs that were already open), then click the Cubicle button in the toolbar.
+
+It reads only the names, projects and links of your chats and whether the open one is still answering. It never reads messages, and everything stays in your browser. Its office is separate from the one on the website; move yours with Settings › Backup.
+
 ## Develop
 
 ```bash
 npm install
 npm run check       # lint, unit tests (Node) and browser tests (Playwright + Chromium)
+npm run extension   # the browser extension, in _extension/
 npm run dev         # the desktop app, with Rust and the Tauri system libraries installed
 npm run build       # desktop packages for this computer, in src-tauri/target/release/bundle
 ```
