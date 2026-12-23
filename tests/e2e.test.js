@@ -439,6 +439,26 @@ test('delete a room from the office, moving its bots or deleting them', async (t
   assert.equal(await page.locator('#emptyOffice').isVisible(), true);
 });
 
+test('a backup file brings the office back, and other files change nothing', async (t) => {
+  const fs = require('node:fs');
+  const page = await open(t);
+  await page.click('#emptyOffice [data-act=demo]');
+  assert.equal(await page.title(), '(3) Cubicle', 'the tab counts the bots that need you');
+  await page.click('#tab-settings');
+  await page.fill('#sKey', 'sk-secret'); await page.locator('#sKey').blur();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#tabbody [data-act=savefile]')]);
+  assert.match(file.suggestedFilename(), /^cubicle-\d{4}-\d\d-\d\d\.json$/);
+  const saved = fs.readFileSync(await file.path());
+  assert.ok(!saved.includes('sk-secret'), 'keys stay out of the file');
+  await page.click('#tabbody [data-act=exitdemo]');
+  assert.equal(await page.title(), 'Cubicle');
+  await page.setInputFiles('#sImport', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+  await page.getByText('other.json is not a Cubicle backup').waitFor();
+  assert.match(await page.locator('#counts').textContent(), /0 rooms/);
+  await page.setInputFiles('#sImport', { name: 'mine.json', mimeType: 'application/json', buffer: saved });
+  await page.waitForFunction(() => /3 rooms · 12 bots/.test(document.getElementById('counts').textContent));
+});
+
 test('the office can be deleted from Settings, after a second click', async (t) => {
   const page = await open(t);
   await page.click('#emptyOffice [data-act=demo]');
