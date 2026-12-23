@@ -25,6 +25,7 @@
     <nav class="links" aria-label="Sections">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
+      <a href="#extension">Extension</a>
       <a href="#faq">FAQ</a>
     </nav>
     <div class="actions">
@@ -95,6 +96,34 @@
     <p class="sr">ChatGPT, Claude, Claude Code, Gemini, Codex, Grok, Perplexity, Copilot, and any other chat link.</p>
   </section>
 
+  <!-- The browser extension (trial version, not in a store) -->
+  <section id="extension" class="ext">
+    <div class="ext-text">
+      <p class="eyebrow reveal">New · trial version</p>
+      <h2 class="reveal">Your web chats<br><span class="hl">walk in by themselves.</span></h2>
+      <p class="lead reveal">The Cubicle extension brings in your ChatGPT, Claude and Gemini chats, with no links to paste. Each project becomes a room, and one search finds any chat by name.</p>
+      <ul class="ticks reveal">
+        <li>Working and Done update by themselves while a chat is open in a tab.</li>
+        <li>It reads names, links and whether an answer is being written. Never your messages, and nothing is sent anywhere.</li>
+      </ul>
+      <div class="row reveal"><a class="btn primary" href="cubicle-extension.zip" download>Download the extension</a><a class="btn" href="https://github.com/ShakedBraimok/cubicle/tree/main/extension">Read its code</a></div>
+      <details class="install reveal"><summary>How to install it in Chrome, Edge or Brave</summary>
+        <ol>
+          <li>Unzip the file into a folder you will keep.</li>
+          <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
+          <li>Click <b>Load unpacked</b> and choose the <code>cubicle-extension</code> folder.</li>
+          <li>Open ChatGPT, Claude or Gemini. Reload any that were already open.</li>
+          <li>Click the Cubicle button in the toolbar and choose your rooms.</li>
+        </ol>
+        <p class="small">It is a trial version and not in the Chrome Web Store yet, so it does not update by itself. To update, put the new files in the same folder and press the reload button in <code>chrome://extensions</code>.</p>
+      </details>
+    </div>
+    <div class="window reveal" aria-hidden="true">
+      <div class="wbar"><span></span><span></span><span></span><b>New bots at the door</b></div>
+      <ul class="rows" id="extRows"></ul>
+    </div>
+  </section>
+
   <!-- 5. Night: the office keeps watch -->
   <section class="night-wrap">
     <div class="night">
@@ -114,7 +143,7 @@
     </div>
     <ol class="steps">
       <li class="reveal"><div class="num">1</div><div><h3>Make a room for each project</h3><p>A product, a trip, a client. Pick a colour and a style: factory, classroom, studio or lounge.</p></div></li>
-      <li class="reveal"><div class="num">2</div><div><h3>Add your chats</h3><p>Paste a link from any AI, or let the desktop app find your Claude Code and Codex sessions and build the office for you. You see the plan before anything is made.</p></div></li>
+      <li class="reveal"><div class="num">2</div><div><h3>Add your chats</h3><p>Paste a link from any AI, let the <a href="#extension">extension</a> bring in your web chats, or let the desktop app find your Claude Code and Codex sessions. You see the plan before anything is made.</p></div></li>
       <li class="reveal"><div class="num">3</div><div><h3>See who needs you</h3><p>Every character shows <b class="pill wait">Needs you</b> <b class="pill work">Working</b> or <b class="pill done">Done</b>. Click one to jump back into that chat.</p></div></li>
     </ol>
   </section>
@@ -163,7 +192,7 @@
       <h2 class="reveal">Your chats<br><span class="hl">stay yours.</span></h2>
       <ul class="safe-list">
         <li class="reveal"><b>No server</b><span>Your office lives in your browser or the desktop app. There is no account and nothing to sign in to.</span></li>
-        <li class="reveal"><b>Read, never sent</b><span>The desktop app reads session files on your computer to show their status and count their tokens. Nothing is uploaded.</span></li>
+        <li class="reveal"><b>Read, never sent</b><span>The desktop app reads session files on your computer to show their status and count their tokens. The extension reads chat names, never messages. Nothing is uploaded.</span></li>
         <li class="reveal"><b>Your key, your AI</b><span>The office chat uses your own API key. It stays on your device and goes only to its own provider.</span></li>
         <li class="reveal"><b>Open source</b><span>MIT licensed. Read every line on GitHub.</span></li>
       </ul>
@@ -199,7 +228,7 @@
       <div class="card reveal" data-os="web">
         <h3>In your browser</h3>
         <a class="btn primary" href="app/">Open Cubicle</a>
-        <p class="small">Saved in your browser. Finding local sessions and automatic status need the desktop app.</p>
+        <p class="small">Saved in your browser. For chats that come in by themselves, add the <a href="#extension">extension</a> or get the desktop app.</p>
       </div>
     </div>
     <p class="small center">Release notes and older versions are on <a href="https://github.com/ShakedBraimok/cubicle/releases">GitHub Releases</a>.</p>
@@ -210,13 +239,13 @@
     <h2 class="reveal">Before<br>you ask.</h2>
     <div class="qs">
       <details class="reveal" open><summary>Is Cubicle free?</summary><p>Yes. It is open source under the MIT license, with no account, no subscription and no server.</p></details>
-      <details class="reveal"><summary>Which AI tools does it work with?</summary><p>Any chat you can link to: ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot and more. Cubicle recognises the tool from the link. The desktop app also finds your Claude Code and Codex sessions by itself.</p></details>
-      <details class="reveal"><summary>How does it know a chat needs me?</summary><p>For Claude Code and Codex, the desktop app reads the end of each session file on your computer every few seconds. If the agent is still writing or running a tool, the character is Working. If it asked you a question or waits for your approval, it is Needs you. When the turn is over, it is Done.</p></details>
+      <details class="reveal"><summary>Which AI tools does it work with?</summary><p>Any chat you can link to: ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot and more. Cubicle recognises the tool from the link. The browser extension brings in ChatGPT, Claude and Gemini chats by itself, and the desktop app does the same for your Claude Code and Codex sessions.</p></details>
+      <details class="reveal"><summary>How does it know a chat needs me?</summary><p>For Claude Code and Codex, the desktop app reads the end of each session file on your computer every few seconds. If the agent is still writing or running a tool, the character is Working. If it asked you a question or waits for your approval, it is Needs you. When the turn is over, it is Done. For ChatGPT, Claude and Gemini chats, the browser extension shows Working and Done while the chat is open in a tab; Needs you is yours to set.</p></details>
       <details class="reveal"><summary>Can it tell me when a chat needs me?</summary><p>Yes, in the desktop app. Turn on “Tell me when a bot needs me” in Settings and you get a notification when a Claude Code or Codex session stops to ask you something.</p></details>
       <details class="reveal"><summary>Can I see how many tokens I use?</summary><p>Yes, for Claude Code and Codex sessions in the desktop app. Settings shows this month's tokens by room, by tool and by bot, counted from the session files on your computer: new input and output, without cached reads.</p></details>
-      <details class="reveal"><summary>Does it read my ChatGPT or Claude web chats?</summary><p>No. Web chats are links you add, and you set their status yourself for now. Following them automatically, with a browser extension, is <a href="https://github.com/ShakedBraimok/cubicle/issues/6">on the list</a>.</p></details>
+      <details class="reveal"><summary>Does it read my ChatGPT or Claude web chats?</summary><p>Never the messages. On its own, Cubicle only knows the links you add. If you install the <a href="#extension">browser extension</a>, it reads the names, projects and links of your ChatGPT, Claude and Gemini chats, and whether an answer is being written, and keeps that list in your browser. If you bring in a data export instead, the file is read in your browser and only names, dates and links are kept.</p></details>
       <details class="reveal"><summary>Do I need an API key?</summary><p>Only for the office chat, which changes the office when you ask it to. It uses your own key with the AI you choose. Everything else works without one.</p></details>
-      <details class="reveal"><summary>Where is my office saved?</summary><p>On your device: in your browser, or in the desktop app. Use Settings › Backup to copy it to another computer.</p></details>
+      <details class="reveal"><summary>Where is my office saved?</summary><p>On your device: in your browser, in the extension, or in the desktop app. Each keeps its own office. Use Settings › Backup to copy it from one to another, or to another computer.</p></details>
       <details class="reveal"><summary>Why does my Mac warn me when I open it?</summary><p>The app is not signed with an Apple Developer ID yet. Open System Settings › Privacy &amp; Security and click Open Anyway once; after that it opens normally.</p></details>
     </div>
   </section>
@@ -239,7 +268,7 @@
     <a class="brand" href="#"><img src="logo.svg" alt="" width="30" height="30"> Cubicle</a>
     <p class="small">Every AI chat you have, in one office.</p>
   </div>
-  <div class="fcol"><b>Product</b><a href="#download">Download</a><a href="app/">Web version</a><a href="https://github.com/ShakedBraimok/cubicle/blob/main/CHANGELOG.md">What's new</a></div>
+  <div class="fcol"><b>Product</b><a href="#download">Download</a><a href="app/">Web version</a><a href="#extension">Browser extension</a><a href="https://github.com/ShakedBraimok/cubicle/blob/main/CHANGELOG.md">What's new</a></div>
   <div class="fcol"><b>Project</b><a href="https://github.com/ShakedBraimok/cubicle">GitHub</a><a href="https://github.com/ShakedBraimok/cubicle/issues">Ideas and bugs</a><a href="https://github.com/ShakedBraimok/cubicle/blob/main/CONTRIBUTING.md">Contributing</a></div>
   <div class="fcol"><b>Trust</b><a href="https://github.com/ShakedBraimok/cubicle/blob/main/SECURITY.md">Security</a><a href="https://github.com/ShakedBraimok/cubicle/blob/main/LICENSE">MIT license</a></div>
 </footer>

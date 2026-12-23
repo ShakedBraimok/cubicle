@@ -5,7 +5,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: [site/**, app/**, docs/screenshots/**, docs/brand/**, assets/logo.svg, scripts/build-site.js, .github/workflows/pages.yml]
+    paths: [site/**, app/**, extension/**, src-tauri/icons/**, package.json, scripts/build-extension.js, docs/screenshots/**, docs/brand/**, assets/logo.svg, scripts/build-site.js, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:

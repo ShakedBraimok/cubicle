@@ -126,6 +126,15 @@
     ['Perplexity', 'CI tools compared', 'shop-api', 'done', {}],
   ].map(([k, name, room, s, look], i) => `<li style="transition-delay:${0.3 + i * 0.12}s">${charSvg(k, look, s === 'done')}<div><b>${name}</b><small>${k} · ${room}</small></div>${pill(s)}</li>`).join('');
 
+  // ---------- browser extension ----------
+  $('extRows').innerHTML = [
+    ['ChatGPT', 'Monthly budget', 'Home', { shape: 'round' }],
+    ['Claude', 'Two-week route', 'Trip to Japan', { acc: 'crown', accColor: '#f2c14e' }],
+    ['Gemini', 'Packing list', 'Trip to Japan', { shape: 'tall', eyes: 'happy' }],
+    ['Claude', 'Login screen copy', 'Recipe App', { shape: 'box', acc: 'glasses', accColor: '#2b2833' }],
+    ['ChatGPT', 'Poster ideas', 'Band Website', { acc: 'cap', accColor: '#f2a33a' }],
+  ].map(([k, name, room, look]) => `<li>${charSvg(k, look)}<div><b>${name}</b><small>${k}</small></div><span class="tag">→ ${room}</span></li>`).join('');
+
   // ---------- 4. marquee ----------
   const kinds = ['ChatGPT', 'Claude', 'Claude Code', 'Gemini', 'Codex', 'Grok', 'Perplexity', 'Copilot', 'Other'];
   const label = { Other: 'Any chat link' };
