@@ -387,3 +387,26 @@ test('extension: projects get a room even without chats, and a moved bot stays w
   OA.refreshFromWeb(office, c); assert.equal(b.room, 'g');
   b.room = shared; OA.refreshFromWeb(office, c); assert.equal(b.room, shared);
 });
+
+test('the office grows as a square, with every room in its own spot', () => {
+  const spots = Array.from({ length: 25 }, (_, i) => plain(OA.roomSpot(i)));
+  assert.deepEqual(spots.slice(0, 9), [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2]]);
+  assert.equal(new Set(spots.map(String)).size, 25);
+  assert.ok(spots.every(([x, y]) => x < 5 && y < 5));
+});
+
+test('a crowded room keeps its bots inside, and draws the ones that need you first', () => {
+  const bots = (n) => Array.from({ length: n }, (_, i) => ({ id: 'b' + i, status: i === n - 1 ? 'wait' : 'done', updated: new Date(1e12 - i * 1e6).toISOString() }));
+  for (const n of [1, 16, 17, 30, 36, 200]) {
+    const { spots, more } = OA.seats(bots(n), null);
+    assert.equal(spots.length + more, n);
+    assert.ok(spots.every((s) => s.x <= 10 && s.y <= 10), n + ' bots stay in the room');
+  }
+  assert.equal(OA.seats(bots(16), null).scale, 1);
+  assert.ok(OA.seats(bots(17), null).scale < 1);
+  const drawn = OA.seats(bots(200), 'b150').spots.map((s) => s.b.id);
+  assert.equal(drawn.length, 36);
+  assert.ok(drawn.includes('b199'), 'needs you');
+  assert.ok(drawn.includes('b150'), 'selected');
+  assert.ok(drawn.includes('b0') && !drawn.includes('b100'), 'then the newest');
+});

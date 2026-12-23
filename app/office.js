@@ -211,8 +211,33 @@
   }
 
   // ---------- layout ----------
-  const GRID = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2]];
-  function origins(rooms) { return rooms.map((r, i) => { const g = GRID[i] || [i, 0]; return [g[0] * STEP, g[1] * STEP]; }); }
+  /** The office grows as a square: each new ring fills in before the next one starts. Returns [column, row]. */
+  OA.roomSpot = function (i) {
+    const k = Math.floor(Math.sqrt(i)), j = i - k * k;
+    return j === 2 * k ? [k, k] : j % 2 ? [(j - 1) / 2, k] : [k, j / 2];
+  };
+  const origins = (rooms) => rooms.map((r, i) => OA.roomSpot(i).map((v) => v * STEP));
+
+  const DRAWN = 36; // characters drawn in one room; the list below the office has them all
+  const URGENT = { wait: 0, work: 1, sched: 2, done: 3 };
+  /**
+   * Where a room's bots stand. Up to 16 stand at full size; more stand closer and smaller, and past
+   * DRAWN the ones that need the user, then the newest, are drawn (and always the selected one).
+   * Returns {spots: [{b, x, y}] in room units, scale, more: how many are not drawn}.
+   */
+  OA.seats = function (bots, sel) {
+    let list = bots;
+    if (bots.length > DRAWN) {
+      const keep = new Set(bots.slice().sort((a, b) => (b.id === sel) - (a.id === sel) || URGENT[a.status] - URGENT[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0)).slice(0, DRAWN));
+      list = bots.filter((b) => keep.has(b));
+    }
+    const cols = Math.max(4, Math.ceil(Math.sqrt(list.length))), full = cols === 4;
+    const from = full ? 4.1 : 3.8, dx = full ? 1.85 : 6 / (cols - 1), dy = full ? 1.9 : dx;
+    return {
+      spots: list.map((b, k) => ({ b, x: from + (k % cols) * dx, y: from + Math.floor(k / cols) * dy })),
+      scale: full ? 1 : dx / 1.7, more: bots.length - list.length,
+    };
+  };
 
   OA.renderOffice = function (svg, state, sel, styleOf) {
     const rooms = state.rooms, og = origins(rooms);
@@ -236,13 +261,15 @@
       s += `<g class="sign"><rect x="${sx - w / 2}" y="${sy - 13}" width="${w}" height="26" rx="5" fill="${esc(c)}" stroke="#2b2833" stroke-width="2"/><text x="${sx}" y="${sy + 5}" text-anchor="middle">${esc(r.name)}</text></g>`;
       const mine = state.bots.filter((b) => b.room === r.id);
       if (!mine.length) { const [ex, ey] = P(ox + 6.7, oy + 6.7); s += `<g transform="translate(${ex},${ey})"><rect x="-62" y="-16" width="124" height="30" rx="8" fill="var(--panel)" stroke="#2b2833" stroke-width="1.5" stroke-dasharray="4 3"/><text x="0" y="4" text-anchor="middle" font-size="13" fill="var(--mute)">No bots here yet</text></g>`; }
-      mine.forEach((b, k) => {
-        const x = ox + 4.1 + (k % 4) * 1.85, y = oy + 4.1 + Math.floor(k / 4) * 1.9, [px, py] = P(x, y);
+      const { spots, scale, more } = OA.seats(mine, sel);
+      spots.forEach(({ b, x, y }) => {
+        const [px, py] = P(ox + x, oy + y);
         const st = styleOf(b), look = st.look, top = (BODY[look.shape] || BODY.blob).top;
         const cushion = b.status === 'done' ? `<ellipse cx="0" cy="2" rx="17" ry="7" fill="${shade(c, 1.45)}" stroke="#2b2833" stroke-width="1.5"/>` : '';
-        s += `<g class="bot${b.id === sel ? ' sel' : ''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.name)}, ${OA.STATUS[b.status]?.label || ''}" transform="translate(${px},${py})"><title>${esc(b.name)}</title><ellipse class="ring" cx="0" cy="1" rx="20" ry="9"/><ellipse cx="0" cy="2" rx="13" ry="5" fill="#0003"/>${cushion}<g class="${b.status === 'work' ? 'bob' : ''}">${OA.character(look, b.status === 'done', st.emblem)}${statusTop(b.status, top)}</g></g>`;
+        s += `<g class="bot${b.id === sel ? ' sel' : ''}" data-b="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.name)}, ${OA.STATUS[b.status]?.label || ''}" transform="translate(${px},${py})${scale < 1 ? ` scale(${scale.toFixed(2)})` : ''}"><title>${esc(b.name)}</title><ellipse class="ring" cx="0" cy="1" rx="20" ry="9"/><ellipse cx="0" cy="2" rx="13" ry="5" fill="#0003"/>${cushion}<g class="${b.status === 'work' ? 'bob' : ''}">${OA.character(look, b.status === 'done', st.emblem)}${statusTop(b.status, top)}</g></g>`;
       });
       s += roomItems(r, ox, oy, false);
+      if (more) { const [mx, my] = P(ox + S, oy + S); s += `<g class="more" transform="translate(${mx},${my})"><rect x="-44" y="-13" width="88" height="24" rx="8" fill="var(--panel)" stroke="#2b2833" stroke-width="1.5"/><text x="0" y="4" text-anchor="middle" font-size="13" fill="var(--ink)">+${more} more</text></g>`; }
       html += s + '</g>';
       boxes[r.id] = [P(ox, oy + S)[0] - 20, P(ox, oy, H + 50)[1], S * 44 + 40, P(ox + S, oy + S, -14)[1] - P(ox, oy, H + 50)[1] + 10];
     });

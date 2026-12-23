@@ -18,6 +18,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Fixed
 
+- Big offices: rooms after the ninth were drawn far away from the rest, and in a room with more than 16 bots the others stood outside its walls. Rooms now fill a square, and a crowded room fits its bots inside. Past 36 it draws the ones that need you and the newest, says how many more there are, and the list below still has them all.
 - Bringing in the same export twice no longer offers chats that already have a bot.
 - A room built from a project keeps receiving its new sessions after you rename it.
 - You can now leave the demo office: a bar above the office (and Settings › Backup) has Exit demo, which brings back the office you had before loading the demo, keeps anything you added while trying it, and removes the sample rooms and bots. Loading the demo no longer wipes your office.
