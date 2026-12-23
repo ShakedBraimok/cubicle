@@ -13,7 +13,8 @@
   // A small stable number from a string, so the same session always gets the same look.
   function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
-  const roomFor = (state, key) => (state.rooms || []).find((r) => r.name.toLowerCase() === key.toLowerCase()) || (state.rooms || []).find((r) => r.id === roomId(key));
+  OA.roomId = roomId;
+  const roomFor = OA.roomFor = (state, key) => (state.rooms || []).find((r) => r.name.toLowerCase() === key.toLowerCase()) || (state.rooms || []).find((r) => r.id === roomId(key));
 
   /**
    * sessions: [{tool, id, title, cwd, project, updated_ms, status, resume}], or chats from an
@@ -34,7 +35,8 @@
       groups.get(key).push(s);
     }
     const rooms = [...groups.entries()].map(([key, list]) => {
-      list.sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0));
+      // A project's own entry always has a place in its room.
+      list.sort((a, b) => !!b.isProject - !!a.isProject || (b.updated_ms || 0) - (a.updated_ms || 0));
       const existing = roomFor(state, key);
       return { key, name: existing ? existing.name : key, existing: existing ? existing.id : null, total: list.length, sessions: list.slice(0, max) };
     });
@@ -61,7 +63,7 @@
         const h = hash(s.id);
         actions.push({
           type: 'add_bot', room, name: s.title || 'Untitled session', status: statusOf(s),
-          kind: s.tool, note: s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
+          kind: s.tool, note: s.isProject ? 'Opens the project.' : s.cwd || '', ...(s.usage ? { usage: s.usage } : {}),
           // A chat from an export opens by its link and its status stays the user's; a local session is followed.
           ...(s.link ? { chat: s.id, link: s.link, ...('followed' in s ? { web: s.followed ? statusOf(s) : '' } : {}) } : { session: s.id, resume: s.resume || '' }),
           // Chats only seen in a site's sidebar have no time.
@@ -84,7 +86,7 @@
     const known = new Set((state.bots || []).flatMap((b) => [b.session, b.chat, OA.chatIdOf(b.link)]).filter(Boolean));
     const gone = new Set(state.gone || []);
     const join = [], door = [];
-    const fresh = (sessions || []).filter((s) => s && s.id && !known.has(s.id) && !gone.has(s.id) && (s.updated_ms || 0) > since);
+    const fresh = (sessions || []).filter((s) => s && s.id && !known.has(s.id) && !gone.has(s.id) && Math.max(s.updated_ms || 0, s.arrived_ms || 0) > since);
     const byRoom = new Map();
     for (const s of fresh) {
       const r = roomFor(state, (s.project || 'Unsorted').trim() || 'Unsorted');

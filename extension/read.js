@@ -1,12 +1,13 @@
-// What Cubicle reads on a chat site: the titles and links in the sidebar, and whether the open
+// What Cubicle reads on a chat site: the names and links of chats and projects, and whether the open
 // chat is still answering. Never the messages, and nothing on the page is changed or clicked.
 // The selectors depend on each site's page, so they all live here; when a site changes, fix them here.
 (function (root) {
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const words = (slug) => clean(String(slug || '').replace(/-/g, ' '));
 
-  // Each site: `chat(path)` finds a chat in an address, `rows` are its sidebar entries, `busy`
-  // matches while an answer is being written, `titles` is what the site adds to the tab's title.
+  // Each site: `chat(path)` finds a chat in an address, `project(path)` finds a project, `rows` are
+  // the entries of its lists, `lists(path)` are pages whose main part is such a list, `busy` matches
+  // while an answer is being written, `titles` is what the site adds to the tab's title.
   const SITES = {
     'chatgpt.com': {
       tool: 'ChatGPT',
@@ -19,15 +20,12 @@
         const p = /^(g-p-[0-9a-f]+)(?:-([\w-]+))?$/.exec(m[1] || '');
         return { id: m[2], projectId: p ? p[1] : '', project: p ? words(p[2]) : '' };
       },
-      // A project's own sidebar link carries its real name; a chat's link only has a slug.
-      projects(doc) {
-        const out = {};
-        doc.querySelectorAll('a[href*="/g/g-p-"][href$="/project"]').forEach((a) => {
-          const m = /\/g\/(g-p-[0-9a-f]+)/.exec(a.getAttribute('href'));
-          if (m && !a.closest('main')) out[m[1]] = clean(a.textContent);
-        });
-        return out;
+      // A project's own link carries its real name; a chat's link only has a slug.
+      project(path) {
+        const m = /^\/g\/(g-p-[0-9a-f]+)(?:-[\w-]+)?\/project\/?$/.exec(path);
+        return m ? m[1] : '';
       },
+      lists: (path) => /^\/g\/g-p-[\w-]+\/project\/?$/.test(path),
     },
     'claude.ai': {
       tool: 'Claude',
@@ -38,10 +36,22 @@
         const m = /^\/chat\/([0-9a-f-]{36})\/?$/.exec(path);
         return m && { id: m[1], projectId: '', project: '' };
       },
-      // The open chat links to its project at the top of the page.
+      // Regular projects are at /project/ or /cowork/project/, Claude Code's at /code/project/.
+      project(path) {
+        const m = /^\/(?:(?:cowork\/)?project\/([0-9a-f-]{36})|code\/project\/(chan_\w+))\/?$/.exec(path);
+        return m ? m[1] || m[2] : '';
+      },
+      lists: (path) => /^\/(?:cowork\/|code\/)?projects\/?$|^\/(?:cowork\/)?project\/[0-9a-f-]{36}\/?$/.test(path),
+      // A project opened up in the sidebar holds its chats in a block marked with its id.
+      groupOf(el) {
+        const g = el.closest('[data-group-list]');
+        return g ? g.getAttribute('data-group-list') : '';
+      },
+      // The open chat links back to its project above the messages.
       openProject(doc) {
-        const a = [...doc.querySelectorAll('a[href^="/project/"]')].find((x) => !x.closest('nav, aside'));
-        return a ? clean(a.textContent) : '';
+        const a = [...doc.querySelectorAll('a[href*="/project/"]')].find((x) =>
+          !x.closest('nav, aside, [data-testid="sidebar"], [data-group-list], [data-is-streaming], [data-testid="user-message"]'));
+        return a ? this.project(a.getAttribute('href')) : '';
       },
     },
     'gemini.google.com': {
@@ -63,6 +73,15 @@
 
   const siteOf = (host) => SITES[host] || null;
 
+  // The first words in an entry: its name. What follows can be a description or a time.
+  function firstText(el) {
+    const label = el.querySelector('[data-row-label]');
+    if (label) return clean(label.textContent);
+    const walk = el.ownerDocument.createTreeWalker(el, 4 /* text */);
+    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('svg, style')) { const t = clean(walk.currentNode.data); if (t) return t; }
+    return clean(el.getAttribute('aria-label'));
+  }
+
   function rowTitle(el) {
     const t = el.querySelector('.conversation-title, [data-test-id="conversation-title"], .truncate, [dir="auto"]');
     return clean((t && t.textContent) || el.textContent || el.getAttribute('aria-label'));
@@ -70,13 +89,31 @@
 
   /**
    * One look at the page. Returns {chats: [{id, title, project, link}], open: {id, status} | null}.
+   * A project is in `chats` too, with isProject: it gets a room, and a bot that opens it.
    * Temporary and incognito chats are left alone.
    */
   function read(doc, loc) {
     const site = siteOf(loc.hostname);
     if (!site || /temporary-chat|incognito/.test(loc.search)) return { chats: [], open: null };
-    const names = site.projects ? site.projects(doc) : {};
-    const seen = new Map();
+    const seen = new Map(), here = loc.pathname;
+    const tab = clean(doc.title).replace(site.titles, '').trim();
+    const pathOf = (a) => { try { const u = new URL(a.getAttribute('href'), loc.origin); return u.origin === loc.origin ? u.pathname : ''; } catch (e) { return ''; } };
+    // Links inside messages are not the user's lists; on a page that is a list, the main part counts.
+    const listed = (el) => site.lists?.(here) || !el.closest('main, [role="main"]');
+
+    // Projects first, so chats can be given their project's name.
+    const names = {};
+    const addProject = (path, title) => {
+      const id = site.project(path);
+      if (id && title && !names[id]) { names[id] = title; seen.set(id, { id, title, project: title, link: loc.origin + path, isProject: true }); }
+      return id;
+    };
+    let current = '';
+    if (site.project) {
+      doc.querySelectorAll('a[href*="/project"]').forEach((a) => { if (listed(a)) addProject(pathOf(a), firstText(a)); });
+      current = addProject(here, tab);
+    }
+
     const add = (path, title, project) => {
       const c = site.chat(path);
       if (!c) return null;
@@ -87,15 +124,21 @@
       return c.id;
     };
     doc.querySelectorAll(site.rows).forEach((el) => {
-      if (el.closest('main, [role="main"]')) return; // links inside messages are not the user's list
+      if (!listed(el)) return;
       const a = el.matches('a[href]') ? el : el.querySelector('a[href]');
-      let path = '';
-      if (a) { try { const u = new URL(a.getAttribute('href'), loc.origin); if (u.origin === loc.origin) path = u.pathname; } catch (e) { /* not a link */ } }
+      let path = a ? pathOf(a) : '';
       if (!site.chat(path) && site.rowPath) path = site.rowPath(el, loc.pathname);
-      add(path, rowTitle(el), '');
+      const inMain = !!el.closest('main, [role="main"]');
+      const project = names[(site.groupOf && site.groupOf(el)) || (inMain && current) || ''] || '';
+      add(path, inMain ? firstText(el) : rowTitle(el), project);
     });
-    const tab = clean(doc.title).replace(site.titles, '').trim();
-    const id = add(loc.pathname, tab, site.openProject ? site.openProject(doc) : '');
+    let mine = site.openProject ? site.openProject(doc) : '';
+    if (mine && !names[mine]) { // its project isn't in the sidebar: take the name from the link itself
+      const a = [...doc.querySelectorAll('a[href*="/project/"]')].find((x) => site.project(pathOf(x)) === mine);
+      addProject(pathOf(a), firstText(a));
+    }
+    mine = names[mine] || '';
+    const id = add(here, tab, mine);
     return { chats: [...seen.values()], open: id ? { id, status: doc.querySelector(site.busy) ? 'work' : 'done' } : null };
   }
 
