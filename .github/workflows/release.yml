@@ -113,12 +113,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Both Mac builds run on Intel machines: free Apple silicon ones can run out, and an
+          # Intel Mac builds for either kind.
           - name: macOS (Apple silicon)
-            os: macos-latest
+            os: macos-26-intel
             args: --target aarch64-apple-darwin
             rust_target: aarch64-apple-darwin
           - name: macOS (Intel)
-            os: macos-latest
+            os: macos-26-intel
             args: --target x86_64-apple-darwin
             rust_target: x86_64-apple-darwin
           - name: Linux (x86_64)
