@@ -135,6 +135,8 @@
     go(ui.room === 'all' ? views.all : views.rooms[ui.room]);
     $('officeName').textContent = state.office;
     const n = (s) => state.bots.filter((b) => b.status === s).length;
+    // The tab says how many bots need you, so the office can stay in the background.
+    document.title = (n('wait') ? `(${n('wait')}) ` : '') + 'Cubicle';
     $('counts').innerHTML = `${state.rooms.length} rooms · ${state.bots.length} bots · <b>${n('wait')} need you</b> · ${n('work')} working`;
     $('nav').innerHTML = state.rooms.length ? `<button type="button" id="room-all" data-room="all" aria-pressed="${ui.room === 'all'}">Whole office</button>` +
       state.rooms.map((r) => `<button type="button" id="room-${esc(r.id)}" data-room="${esc(r.id)}" aria-pressed="${ui.room === r.id}"><span class="sw" style="background:${esc(r.color)}"></span>${esc(r.name)}</button>`).join('') +
@@ -281,7 +283,7 @@
       <h3>Office</h3><div class="row"><button class="btn small primary" type="button" data-act="bring">Bring in bots</button></div>${desktop ? `<label class="check"><input type="checkbox" id="sNotify"${s.notify ? ' checked' : ''}> Tell me when a bot needs me</label><p class="hint">A desktop notification when a bot from your sessions turns to “Needs you”.</p>` : ''}<label class="f">Office name<input type="text" id="sOffice" value="${esc(state.office)}"></label>
       <h3>Rooms</h3>${state.rooms.length ? state.rooms.map((r) => `<div class="row" data-room="${esc(r.id)}"><input type="color" class="rColor" value="${esc(r.color)}" aria-label="Room colour"><input type="text" class="rName" value="${esc(r.name)}" aria-label="Room name" style="flex:1"><select class="rTheme" aria-label="Room style" style="width:auto">${Object.entries(OA.THEMES).map(([k, v]) => `<option value="${k}"${k === r.theme ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="btn small danger" type="button" data-act="delroom" aria-label="Delete ${esc(r.name)}" title="Delete room">Delete</button></div>
         <div class="items" data-room="${esc(r.id)}">${(r.items || []).filter((t) => OA.ITEMS[t]).map((t, i) => `<button type="button" class="item" data-act="delitem" data-i="${i}" aria-label="Remove ${esc(OA.ITEMS[t].label)}">${esc(OA.ITEMS[t].label)} <span aria-hidden="true">×</span></button>`).join('')}<select class="addItem" aria-label="Add something to ${esc(r.name)}"><option value="">+ Add a thing…</option>${Object.entries(OA.ITEMS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>`).join('') : '<p class="hint">No rooms yet.</p>'}
-      <h3>Backup</h3><div class="row"><button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}${state.demo ? '<button class="btn small" type="button" data-act="exitdemo">Exit demo</button>' : '<button class="btn small" type="button" data-act="demo">Load demo</button>'}</div>
+      <h3>Backup</h3><p class="hint">Your rooms, bots and looks, to keep or to move to another computer or browser. Keys and the chat are left out. Importing replaces the office you have now.</p><div class="row">${desktop ? '' : '<button class="btn small primary" type="button" data-act="savefile">Save to a file</button>'}<button class="btn small" type="button" data-act="copy">Copy JSON</button><label class="btn small" style="display:inline-flex;align-items:center">Import<input type="file" id="sImport" accept="application/json" hidden></label>${desktop ? '<button class="btn small" type="button" data-act="scan">Scan my sessions</button>' : ''}${state.demo ? '<button class="btn small" type="button" data-act="exitdemo">Exit demo</button>' : '<button class="btn small" type="button" data-act="demo">Load demo</button>'}</div>
       <h3>Delete office</h3><p class="hint">Removes every room and bot and starts again with an empty office. Your chat model, key and bot types stay. Copy JSON first if you may want it back.</p><div class="row"><button class="btn small danger" type="button" data-act="clear" id="sClear">Delete office</button></div>`;
   }
 
@@ -608,12 +610,16 @@
       }
     }
     if (t.id === 'sImport' && t.files[0]) {
-      t.files[0].text().then((x) => { try { const j = JSON.parse(x); if (Array.isArray(j.rooms) && Array.isArray(j.bots)) { state = Object.assign(empty(), j, { demo: false, settings: state.settings }); state.types = Object.assign(DEFAULT_TYPES(), j.types); save(); render(); } } catch (err) { /* not a Cubicle file */ } });
+      const row = t.closest('.row'), file = t.files[0], name = file.name;
+      t.value = ''; // so the same file can be picked again
+      const wrong = () => alertRow(row, `${name} is not a Cubicle backup, so nothing changed.`);
+      file.text().then((x) => { try { const j = JSON.parse(x); if (!Array.isArray(j.rooms) || !Array.isArray(j.bots)) wrong(); else { state = Object.assign(empty(), j, { demo: false, settings: state.settings }); state.types = Object.assign(DEFAULT_TYPES(), j.types); save(); render(); } } catch (err) { wrong(); } });
       return;
     }
     if (b) b.updated = new Date().toISOString();
     save(); render();
   });
+  const backup = () => { const { settings, chat, ...data } = state; return JSON.stringify(data, null, 2); };
   function alertRow(row, msg) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = msg; row.after(p); }
   body.addEventListener('click', (e) => {
     const btn = e.target.closest('button'); if (!btn) return;
@@ -637,7 +643,12 @@
     if (act === 'describe' && b) { const d = $('lDescribe').value.trim(); if (d) { ui.tab = 'chat'; send(`Redesign the look of the bot "${b.name}" (id: ${b.id}): ${d}`); } }
     if (act === 'delitem') { const r = roomOf(btn.closest('[data-room]').dataset.room); r.items.splice(+btn.dataset.i, 1); save(); render(); renderTab(); }
     if (act === 'delroom') openDeleteRoom(btn.closest('[data-room]').dataset.room);
-    if (act === 'copy') { const { settings, chat, ...data } = state; navigator.clipboard?.writeText(JSON.stringify(data, null, 2)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
+    if (act === 'savefile') {
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }));
+      a.href = url; a.download = `cubicle-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    if (act === 'copy') { navigator.clipboard?.writeText(backup()).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy blocked'; }); }
     if (act === 'demo') enterDemo();
     if (act === 'exitdemo') exitDemo();
     if (act === 'clear' && !btn.dataset.sure) { btn.dataset.sure = '1'; btn.textContent = 'Click again to delete everything'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = 'Delete office'; } }, 4000); return; }
