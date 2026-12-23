@@ -415,7 +415,8 @@
       <p class="hint">Every chat becomes a bot with a desk in your office. Where are they coming from?</p>
       ${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
       <ul class="desks">
-        ${ext ? desk('ChatGPT', 'ChatGPT, Claude and Gemini', 'They come in by themselves: a chat you open takes a desk in its project’s room, and one from a new project waits at the door.', '<button class="btn small primary" type="button" data-act="scan">Choose rooms</button>') : ''}
+        ${ext ? desk('ChatGPT', 'ChatGPT, Claude and Gemini', 'They come in by themselves: a chat you open takes a desk in its project’s room, and one from a new project waits at the door.', '<button class="btn small primary" type="button" data-act="scan">Choose rooms</button>')
+          : desktop ? '' : desk('ChatGPT', 'ChatGPT, Claude and Gemini, by themselves', 'The browser extension (a trial version) brings your chats and projects into its own office, with no links and no exports.', '<a class="btn small" href="https://cubicle-ai.com/#extension" target="_blank" rel="noopener">Get the extension</a>')}
         ${desk('Claude Code', 'Claude Code and Codex', desktop
           ? 'They come in by themselves: a new session takes a desk in its project’s room, and one from a new project waits at the door.'
           : 'They come in by themselves in the desktop app, which reads the sessions on your computer and keeps their status up to date.',

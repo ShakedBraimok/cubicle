@@ -136,6 +136,22 @@ main>section{max-width:1240px;margin:0 auto;padding:96px 24px}
 .tool svg{width:36px;height:42px}
 .tool small{display:block;font-weight:400;font-size:.78rem;color:var(--mute)}
 
+/* Browser extension */
+.ext{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.ext .window{width:100%;transform:none}
+.ext .rows{padding:20px}
+.ext .row{margin:0 0 22px}
+.ticks{list-style:none;padding:0;margin:0 0 24px;display:flex;flex-direction:column;gap:10px}
+.ticks li{position:relative;padding-left:32px}
+.ticks li::before{content:"✓";position:absolute;left:0;top:3px;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:#fff;font-size:.75rem;font-weight:700}
+.install{border:2px solid var(--line);border-radius:16px;background:var(--panel);padding:14px 18px}
+.install summary{font-weight:700;cursor:pointer}
+.install ol{margin:14px 0;padding-left:1.4em}
+.install li{margin-bottom:6px}
+.install p{margin:0}
+code{font-size:.92em;padding:1px 6px;border-radius:6px;background:var(--soft);overflow-wrap:anywhere}
+.tag{margin-left:auto;padding:2px 10px;border:2px solid var(--line);border-radius:999px;background:var(--panel);font-size:.82rem;font-weight:600;white-space:nowrap}
+
 /* 5. Night */
 .night-wrap,.safe-wrap,.last-wrap{max-width:1300px !important;padding:24px 16px !important}
 .night,.safe,.last{position:relative;border-radius:32px;background:radial-gradient(120% 80% at 50% 120%,#5b3fd6 0%,var(--night2) 45%,var(--night) 100%);color:#f3eefc;padding:96px 32px;text-align:center;overflow:hidden;border:2px solid var(--line)}
@@ -239,6 +255,7 @@ footer{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:32px;max-width
 
 @media (max-width:1020px){
   .ba,.how,.maker,.faq,.safe{grid-template-columns:1fr}
+  .ext{grid-template-columns:minmax(0,1fr)}
   .how-title{position:static}
   .ftabs{grid-template-columns:repeat(2,1fr)}
   .cards{grid-template-columns:repeat(2,1fr)}

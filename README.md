@@ -66,8 +66,8 @@ Open `app/index.html` in a browser. That's it. Click **Load demo office** to loo
 
 The extension brings your ChatGPT, Claude and Gemini chats into the office by themselves. It is not in the Chrome Web Store yet; to try it in Chrome, Edge or Brave:
 
-1. Run `npm run extension`, which makes the `_extension` folder.
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick that folder.
+1. Download [cubicle-extension.zip](https://cubicle-ai.com/cubicle-extension.zip) and unzip it into a folder you will keep. (From the code: `npm run extension` makes the same thing in `_extension`.)
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `cubicle-extension` folder.
 3. Open ChatGPT, Claude or Gemini (reload tabs that were already open), then click the Cubicle button in the toolbar.
 
 It reads only the names, projects and links of your chats and whether the open one is still answering. It never reads messages, and everything stays in your browser. Its office is separate from the one on the website; move yours with Settings › Backup.

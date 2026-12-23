@@ -370,6 +370,10 @@ test('landing page: live office, GitHub button, downloads', async (t) => {
   assert.equal(await page.locator('#demo .bot').count(), 8, 'the hero office is drawn by the app\'s own code');
   assert.match(await page.getAttribute('header a.gh', 'href'), /github\.com\/ShakedBraimok\/cubicle$/);
   assert.equal(await page.locator('#download .card').count(), 4);
+  // The extension's download is really there, and is a ZIP with the extension in one folder.
+  const zipFile = path.join(__dirname, '..', '_site', await page.getAttribute('#extension a[download]', 'href'));
+  const inZip = require('node:fs').readFileSync(zipFile).toString('latin1');
+  for (const f of ['manifest.json', 'read.js', 'office/index.html', 'icons/128.png']) assert.ok(inZip.includes('cubicle-extension/' + f), f);
   await page.click('#shuffle');
   assert.ok((await page.locator('#makerChar path').count()) > 0, 'the character maker draws');
   assert.deepEqual(errors, []);
