@@ -4,6 +4,8 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - Settings › Backup can save your office to a file, which Import takes as it is, for example to move an office between the website and the extension. Importing a file that isn't a Cubicle backup now says so.
@@ -86,5 +88,6 @@ The first release.
 - **Web version:** open `app/index.html`, no server needed.
 - Backup and restore as JSON, a demo office, light and dark themes, and a phone layout.
 
-[Unreleased]: https://github.com/ShakedBraimok/cubicle/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/ShakedBraimok/cubicle/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ShakedBraimok/cubicle/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/ShakedBraimok/cubicle/releases/tag/v0.1.3
