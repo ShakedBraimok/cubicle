@@ -60,6 +60,8 @@ None of them can show conversations in ChatGPT, Claude.ai or Gemini on the web, 
     - Known risk: OpenAI's terms forbid extracting data automatically. Reading only what is on screen lowers that risk but does not remove it; check again before publishing in a store.
     - Not done: talking to the desktop app, reading message text for search, and store publishing.
 
+22. **Search looks inside conversations, on the desktop first.** (23 Dec 2026; second on the market research's list.) The Rust command `search_sessions` finds sessions whose messages hold every word, in any order, and returns a short piece of text around them. It reads what the user and the model wrote, not tool output, sub-agents or injected context. The text is kept in memory only and never written anywhere, so the first search after a start is the slow one. Exports are not searched yet: their text is too big for localStorage, so that needs a decision about where to keep it.
+
 ## Calling LLMs from the browser (checked 13 Dec 2026)
 
 | Provider | Direct browser call | How |

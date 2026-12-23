@@ -6,7 +6,8 @@
 //! so the app can propose rooms and bots before the office is built, and it
 //! works out each session's status from the end of its file: running, waiting
 //! for the user, or done. It also adds up the tokens each session used, by
-//! month. Nothing is sent anywhere: the files are only read.
+//! month. `search_sessions` looks for words inside those same conversations.
+//! Nothing is sent anywhere: the files are only read.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -227,7 +228,7 @@ fn all_text(content: &Value) -> String {
             .filter(|p| {
                 matches!(
                     p.get("type").and_then(Value::as_str),
-                    Some("text" | "output_text")
+                    Some("text" | "input_text" | "output_text")
                 )
             })
             .filter_map(|p| p.get("text").and_then(Value::as_str))
@@ -495,7 +496,6 @@ fn parse_codex(p: &Path) -> Parsed {
     ))
 }
 
-/// Every local session found on this computer, newest first.
 /// What has been counted of one file so far: where reading stopped, the
 /// totals by month and the message ids already counted.
 #[derive(Default)]
@@ -550,6 +550,29 @@ fn count_codex(v: &Value, t: &mut Tally) {
     }
 }
 
+/// Gives each JSON line written after `offset` to `each`, and returns where
+/// reading stopped: the end of the last full line. The rest is read next time.
+fn new_lines(p: &Path, offset: u64, mut each: impl FnMut(&Value)) -> u64 {
+    let len = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    if len <= offset {
+        return offset;
+    }
+    let Ok(mut f) = fs::File::open(p) else {
+        return offset;
+    };
+    let mut buf = Vec::new();
+    if f.seek(SeekFrom::Start(offset)).is_err() || f.read_to_end(&mut buf).is_err() {
+        return offset;
+    }
+    let end = buf.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+    for line in String::from_utf8_lossy(&buf[..end]).lines() {
+        if let Ok(v) = serde_json::from_str::<Value>(line) {
+            each(&v);
+        }
+    }
+    offset + end as u64
+}
+
 /// Tokens by month for one file. Only the part written since the last call is
 /// read, so a long session that keeps growing stays cheap to follow.
 fn usage(p: &Path, count: fn(&Value, &mut Tally)) -> BTreeMap<String, u64> {
@@ -562,24 +585,183 @@ fn usage(p: &Path, count: fn(&Value, &mut Tally)) -> BTreeMap<String, u64> {
     if len < t.offset {
         *t = Tally::default(); // the file was replaced
     }
-    if len > t.offset {
-        if let Ok(mut f) = fs::File::open(p) {
-            let mut buf = Vec::new();
-            if f.seek(SeekFrom::Start(t.offset)).is_ok() && f.read_to_end(&mut buf).is_ok() {
-                // Stop at the last full line; the rest is read next time.
-                let end = buf.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
-                for line in String::from_utf8_lossy(&buf[..end]).lines() {
-                    if let Ok(v) = serde_json::from_str::<Value>(line) {
-                        count(&v, t);
-                    }
-                }
-                t.offset += end as u64;
-            }
-        }
-    }
+    t.offset = new_lines(p, t.offset, |v| count(v, t));
     t.months.clone()
 }
 
+/// Where one search found its words.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Hit {
+    /// The session's id, as in `LocalSession`.
+    pub id: String,
+    /// "you" or "ai": who wrote the words.
+    pub who: String,
+    /// A short piece of the message around the words.
+    pub snippet: String,
+}
+
+/// How many sessions one search returns, newest first.
+const MAX_HITS: usize = 60;
+/// Letters kept before and after the first word found.
+const SNIPPET_BEFORE: usize = 40;
+const SNIPPET_AFTER: usize = 100;
+
+/// What was said in one session file so far, and where reading stopped.
+#[derive(Default)]
+struct Said {
+    offset: u64,
+    messages: Vec<(bool, String)>, // (the user wrote it, text)
+}
+
+/// Text the user or the model wrote in the main conversation, or None for
+/// tool calls, tool results, sub-agents and injected context.
+fn claude_said(v: &Value) -> Option<(bool, String)> {
+    let user = match v.get("type").and_then(Value::as_str) {
+        Some("user") => true,
+        Some("assistant") => false,
+        _ => return None,
+    };
+    let flag = |k: &str| v.get(k).and_then(Value::as_bool) == Some(true);
+    if flag("isSidechain") || flag("isMeta") {
+        return None;
+    }
+    let text = all_text(v.pointer("/message/content")?);
+    usable(&text).then_some((user, text))
+}
+
+fn codex_said(v: &Value) -> Option<(bool, String)> {
+    let payload = v.get("payload")?;
+    if v.get("type").and_then(Value::as_str) != Some("response_item")
+        || payload.get("type").and_then(Value::as_str) != Some("message")
+    {
+        return None;
+    }
+    let user = match payload.get("role").and_then(Value::as_str) {
+        Some("user") => true,
+        Some("assistant") => false,
+        _ => return None,
+    };
+    let text = all_text(payload.get("content")?);
+    usable(&text).then_some((user, text))
+}
+
+/// Lower case, letter for letter, so positions stay the same as in `s`.
+fn lower(s: &str) -> String {
+    s.chars()
+        .map(|c| c.to_lowercase().next().unwrap_or(c))
+        .collect()
+}
+
+/// The words of a message around the first of `words` it holds, on one line.
+fn snippet(text: &str, words: &[String]) -> String {
+    let low = lower(text);
+    let at = words.iter().filter_map(|w| low.find(w)).min().unwrap_or(0);
+    let at = low[..at].chars().count();
+    let start = at.saturating_sub(SNIPPET_BEFORE);
+    let len = at - start + SNIPPET_AFTER;
+    let cut: String = text.chars().skip(start).take(len).collect();
+    let one = cut.split_whitespace().collect::<Vec<_>>().join(" ");
+    let more = text.chars().nth(start + len).is_some();
+    format!(
+        "{}{one}{}",
+        if start > 0 { "…" } else { "" },
+        if more { "…" } else { "" }
+    )
+}
+
+/// The first message with the most of the words, if together the messages hold them all.
+fn find_words(messages: &[(bool, String)], words: &[String]) -> Option<(bool, String)> {
+    let mut found = vec![false; words.len()];
+    let mut best: Option<(usize, usize)> = None; // (words in it, which message)
+    for (i, (_, text)) in messages.iter().enumerate() {
+        let low = lower(text);
+        let mut here = 0;
+        for (k, w) in words.iter().enumerate() {
+            if low.contains(w) {
+                found[k] = true;
+                here += 1;
+            }
+        }
+        if here > best.map_or(0, |b| b.0) {
+            best = Some((here, i));
+        }
+        if here == words.len() {
+            break;
+        }
+    }
+    let (_, i) = best.filter(|_| found.iter().all(|f| *f))?;
+    let (user, text) = &messages[i];
+    Some((*user, snippet(text, words)))
+}
+
+/// Sessions of one tool whose messages hold every word, as (last change, hit).
+/// What was said is kept in memory, so only the first search reads whole files.
+fn search_in(
+    root: &Path,
+    parse: fn(&Path) -> Parsed,
+    said: fn(&Value) -> Option<(bool, String)>,
+    words: &[String],
+) -> Vec<(u64, Hit)> {
+    static SAID: OnceLock<Mutex<HashMap<PathBuf, Said>>> = OnceLock::new();
+    let mut files = Vec::new();
+    jsonl_files(root, &mut files, 0);
+    let mut hits = Vec::new();
+    for (p, t) in newest(files) {
+        let Ok(mut all) = SAID.get_or_init(Default::default).lock() else {
+            break;
+        };
+        let s = all.entry(p.clone()).or_default();
+        if fs::metadata(&p).map(|m| m.len()).unwrap_or(0) < s.offset {
+            *s = Said::default(); // the file was replaced
+        }
+        s.offset = new_lines(&p, s.offset, |v| s.messages.extend(said(v)));
+        let Some((user, snippet)) = find_words(&s.messages, words) else {
+            continue;
+        };
+        drop(all);
+        let Some(session) = cached(&p, t, t, parse) else {
+            continue;
+        };
+        let who = if user { "you" } else { "ai" }.to_string();
+        hits.push((
+            t,
+            Hit {
+                id: session.id,
+                who,
+                snippet,
+            },
+        ));
+    }
+    hits
+}
+
+/// Sessions under the two folders whose messages hold every word of `query`.
+fn search(claude: &Path, codex: &Path, query: &str) -> Vec<Hit> {
+    let words: Vec<String> = query.split_whitespace().map(lower).collect();
+    if words.is_empty() {
+        return vec![];
+    }
+    let mut hits = search_in(claude, parse_claude_code, claude_said, &words);
+    hits.extend(search_in(codex, parse_codex, codex_said, &words));
+    hits.sort_by_key(|h| std::cmp::Reverse(h.0));
+    hits.truncate(MAX_HITS);
+    hits.into_iter().map(|h| h.1).collect()
+}
+
+/// Runs off the main thread: the first search reads every session file.
+#[tauri::command(async)]
+fn search_sessions(query: String) -> Vec<Hit> {
+    let Some(home) = dirs::home_dir() else {
+        return vec![];
+    };
+    search(
+        &home.join(".claude").join("projects"),
+        &home.join(".codex").join("sessions"),
+        &query,
+    )
+}
+
+/// Every local session found on this computer, newest first.
 #[tauri::command]
 fn local_sessions() -> Vec<LocalSession> {
     let Some(home) = dirs::home_dir() else {
@@ -597,7 +779,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![local_sessions])
+        .invoke_handler(tauri::generate_handler![local_sessions, search_sessions])
         .run(tauri::generate_context!())
         .expect("error while running Cubicle");
 }
@@ -898,5 +1080,64 @@ mod tests {
         let t = tidy(&"word ".repeat(40));
         assert_eq!(t.chars().count(), 80);
         assert!(t.ends_with("..."));
+    }
+
+    #[test]
+    fn search_looks_inside_the_conversation() {
+        let root = tmp("find");
+        let (cc, cx) = (root.join("cc"), root.join("cx"));
+        fs::create_dir_all(&cc).unwrap();
+        fs::create_dir_all(&cx).unwrap();
+        let file = cc.join("s-1.jsonl");
+        let mut text = [
+            r#"{"type":"user","cwd":"/w/shop","message":{"content":"Fix the login"}}"#,
+            r#"{"type":"user","isSidechain":true,"message":{"content":"hidden zebra"}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"zebra output"}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"The Stripe webhook\nsigned the wrong body. שלום"}]}}"#,
+        ]
+        .join("\n");
+        text.push('\n');
+        fs::write(&file, &text).unwrap();
+        fs::write(
+            cx.join("r.jsonl"),
+            [
+                r#"{"type":"session_meta","payload":{"id":"cx-1","cwd":"/w/blog"}}"#,
+                r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Write about webhooks"}]}}"#,
+                "",
+            ]
+            .join("\n"),
+        )
+        .unwrap();
+        let ids = |q: &str| {
+            let mut v: Vec<String> = search(&cc, &cx, q).into_iter().map(|h| h.id).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(ids("WEBHOOK"), ["cx-1", "s-1"]);
+        // The words may be in different messages of one conversation.
+        assert_eq!(ids("login stripe"), ["s-1"]);
+        assert_eq!(ids("שלום"), ["s-1"]);
+        assert!(ids("zebra").is_empty(), "tool results and sub-agents");
+        assert!(ids("  ").is_empty());
+        let hit = &search(&cc, &cx, "stripe")[0];
+        assert_eq!(hit.who, "ai");
+        assert_eq!(
+            hit.snippet,
+            "The Stripe webhook signed the wrong body. שלום"
+        );
+        // Only what was added is read the next time.
+        text.push_str("{\"type\":\"user\",\"message\":{\"content\":\"Now the invoices\"}}\n");
+        fs::write(&file, &text).unwrap();
+        assert_eq!(ids("invoices"), ["s-1"]);
+        assert_eq!(ids("login"), ["s-1"]);
+    }
+
+    #[test]
+    fn a_snippet_is_cut_around_the_word() {
+        let text = format!("{} İstanbul NEEDLE {}", "א".repeat(300), "b ".repeat(300));
+        let s = snippet(&text, &["needle".into()]);
+        assert!(s.starts_with('…') && s.ends_with('…'));
+        assert!(s.contains("İstanbul NEEDLE b"));
+        assert!(s.chars().count() < 150);
     }
 }
