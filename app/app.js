@@ -91,7 +91,7 @@
   const desktop = typeof invoke === 'function';
   // The same page also runs inside the browser extension, which hands over the chats it saw.
   const ext = location.protocol === 'chrome-extension:' && window.chrome?.storage ? window.chrome : null;
-  let web = [];
+  let web = [], meet = null;
   const openLink = (url) => (desktop ? invoke('plugin:opener|open_url', { url }) : window.open(url, '_blank', 'noopener'));
 
   const ui = { room: 'all', filter: 'all', type: 'all', sel: null, tab: 'chat', busy: false, find: '' };
@@ -383,12 +383,14 @@
   }
   function openPlan(perRoom) {
     plan = OA.buildPlan(sessions, state, perRoom);
+    // New projects first; rooms that are already here stay as they are unless ticked.
+    if (from === 'web') plan.rooms.sort((a, b) => !!a.existing - !!b.existing);
     const found = sessions.length, n = plan.rooms.length, local = from === 'local', seen = from === 'web';
     const what = local ? (found === 1 ? 'session' : 'sessions') : (found === 1 ? 'chat' : 'chats');
     form.innerHTML = `<h2>${local ? 'Build from my sessions' : seen ? 'Your chats are here' : `Bring in your ${esc(from)} chats`}</h2>
-      ${n ? `<p class="hint">${local ? `Found ${found} ${what} from Claude Code and Codex on this computer. Each project folder becomes a room.` : seen ? `Found ${found} ${what} in ChatGPT, Claude and Gemini. Each project becomes a room, and the rest share a room per tool. After this, chats you open join their room by themselves.` : `Found ${found} ${what} in your ${esc(from)} export. ${plan.rooms.length > 1 ? 'Each project becomes a room.' : 'They move into one room.'} Each bot opens its chat in ${esc(from)}.`} Untick what you don't want.</p>
+      ${n ? `<p class="hint">${local ? `Found ${found} ${what} from Claude Code and Codex on this computer. Each project folder becomes a room.` : seen ? `Found ${found} ${what} in ChatGPT, Claude and Gemini. Each project becomes a room with a bot that opens it, and the rest share a room per tool. Cubicle learns which chats belong to a project when you open the project or the chat. After this, chats you open join their room by themselves.` : `Found ${found} ${what} in your ${esc(from)} export. ${plan.rooms.length > 1 ? 'Each project becomes a room.' : 'They move into one room.'} Each bot opens its chat in ${esc(from)}.`} Untick what you don't want.</p>
       <label class="f">Bots per room (newest first)<input type="number" id="pPer" min="1" max="50" value="${perRoom}"></label>
-      <ul class="plan">${plan.rooms.map((r, i) => `<li><label><input type="checkbox" class="pRoom" value="${esc(r.key)}"${i < 8 ? ' checked' : ''}>
+      <ul class="plan">${plan.rooms.map((r, i) => `<li><label><input type="checkbox" class="pRoom" value="${esc(r.key)}"${i < (seen ? 12 : 8) && !(seen && r.existing) ? ' checked' : ''}>
         <b>${esc(r.name)}</b> <span class="hint">${r.existing ? 'existing room' : 'new room'} · ${r.sessions.length} of ${r.total} ${what}</span></label>
         <div class="pTitles">${r.sessions.slice(0, 3).map((s) => `<span dir="auto">${esc(s.title)}</span>`).join('')}${r.sessions.length > 3 ? `<span>+${r.sessions.length - 3} more</span>` : ''}</div></li>`).join('')}</ul>`
       : `<p class="hint">${seen ? (found ? 'Every chat Cubicle has seen is already in your office.' : 'No chats yet. Open ChatGPT, Claude or Gemini in another tab, and reload it if it was already open.') : !local ? `Every chat in this export is already in your office.` : found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
@@ -469,7 +471,7 @@
   }
 
   if (ext) {
-    const meet = async () => {
+    meet = async () => {
       const { chats } = await ext.storage.local.get('chats');
       web = OA.webList(chats, Date.now());
       if (state.demo || !web.length) return;
@@ -489,7 +491,7 @@
     };
     meet(); setInterval(meet, 30000);
     ext.storage.onChanged.addListener((ch) => { if (ch.chats) meet(); });
-    document.addEventListener('visibilitychange', meet);
+    document.addEventListener('visibilitychange', () => meet());
     $('door').addEventListener('click', scan);
   }
 
@@ -646,6 +648,7 @@
       apply({ type: 'add_room', name: $('rnName').value.trim(), theme: pick('rnTheme'), color: pick('rnColor') || custom.value });
     }
     dlg.close(); save(); render();
+    if (meet) meet(); // a new project's room takes in its chats that were waiting elsewhere
   });
   form.addEventListener('change', (e) => { if (e.target.classList.contains('bExport') && e.target.files[0]) bringExport(e.target.files[0]); });
   form.addEventListener('change', (e) => { if (e.target.type === 'color') e.target.closest('.swatches')?.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); });

@@ -369,3 +369,21 @@ test('extension: status follows the chat, and a status set by hand stays until t
   at('work', now);
   at('work', now - 10 * 60000); assert.equal(b.status, 'done', 'its tab was closed while it worked');
 });
+
+test('extension: projects get a room even without chats, and a moved bot stays where the user puts it', () => {
+  const now = Date.now(), O = 'https://claude.ai', P = '01234567-89ab-cdef-0123-456789abcdef';
+  const at = (p) => ext.CubicleRead.siteOf('claude.ai').project(p);
+  assert.deepEqual([at('/project/' + P), at('/cowork/project/' + P), at('/code/project/chan_01AB'), at('/projects')], [P, P, 'chan_01AB', '']);
+  const store = merge({}, { chats: [{ id: P, title: 'Garden', project: 'Garden', link: `${O}/cowork/project/${P}`, isProject: true }, { id: 'chan_01AB', title: 'Shop', project: 'Shop', link: O + '/code/project/chan_01AB', isProject: true }] }, O, now);
+  assert.equal(store.chan_01AB.tool, 'Claude Code');
+  const list = OA.webList(store, now);
+  const state = { autoSince: now - 1000, rooms: [], bots: [] };
+  assert.equal(OA.arrivals(list, state).door.length, 2);
+  state.bots.push({ link: `${O}/project/${P}` });
+  assert.equal(OA.arrivals(list, state).door.length, 1, 'a project already added by its link');
+  const shared = OA.roomId('Claude chats'), b = { chat: 'aaaaaaaa', name: 'x', room: shared };
+  const office = { rooms: [{ id: shared, name: 'Claude chats' }, { id: 'g', name: 'Garden' }], bots: [b] };
+  const c = OA.webList({ a: { id: 'aaaaaaaa', tool: 'Claude', title: 'x', project: 'Garden' } }, now);
+  OA.refreshFromWeb(office, c); assert.equal(b.room, 'g');
+  b.room = shared; OA.refreshFromWeb(office, c); assert.equal(b.room, shared);
+});

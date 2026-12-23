@@ -1,5 +1,5 @@
 // Keeps the list of chats the extension has seen: {id: {id, tool, title, project, link, rank,
-// seen_ms, updated_ms, status, beat_ms}}. Pure, so it can be tested without a browser.
+// isProject, seen_ms, updated_ms, status, beat_ms}}. Pure, so it can be tested without a browser.
 (function (root) {
   const TOOLS = { 'https://chatgpt.com': 'ChatGPT', 'https://claude.ai': 'Claude', 'https://gemini.google.com': 'Gemini' };
   const MAX = 3000;
@@ -12,6 +12,9 @@
     msg.chats.slice(0, MAX).forEach((c, rank) => {
       if (!c || !/^[\w-]{8,80}$/.test(c.id) || !String(c.link).startsWith(origin + '/')) return;
       const old = out[c.id] || { id: c.id, tool, title: '', project: '', seen_ms: now, updated_ms: 0 };
+      if (c.isProject === true) old.isProject = true;
+      // Claude Code's cloud projects live on claude.ai too, but have their own look in the office.
+      if (origin === 'https://claude.ai' && String(c.link).startsWith(origin + '/code/')) old.tool = 'Claude Code';
       out[c.id] = { ...old, title: text(c.title) || old.title, project: text(c.project) || old.project, link: String(c.link).slice(0, 400), rank, last_ms: now };
     });
     const o = msg.open && out[msg.open.id];
