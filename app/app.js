@@ -89,9 +89,12 @@
   // The same page runs in the browser and in the desktop app; only the desktop app can read local sessions.
   const invoke = window.__TAURI__?.core?.invoke;
   const desktop = typeof invoke === 'function';
+  // The same page also runs inside the browser extension, which hands over the chats it saw.
+  const ext = location.protocol === 'chrome-extension:' && window.chrome?.storage ? window.chrome : null;
+  let web = [];
   const openLink = (url) => (desktop ? invoke('plugin:opener|open_url', { url }) : window.open(url, '_blank', 'noopener'));
 
-  const ui = { room: 'all', filter: 'all', type: 'all', sel: null, tab: 'chat', busy: false };
+  const ui = { room: 'all', filter: 'all', type: 'all', sel: null, tab: 'chat', busy: false, find: '' };
   let views = { all: [0, 0, 1, 1], rooms: {} }, vb = null, raf = 0;
   const svg = $('map');
 
@@ -136,6 +139,7 @@
       (roomOf(ui.room) ? `<button type="button" class="roomDel" id="roomDel" data-act="delroom" title="Delete ${esc(roomOf(ui.room).name)}">Delete room</button>` : '') : '';
     $('emptyOffice').hidden = state.rooms.length > 0;
     $('demoBar').hidden = !state.demo;
+    $('extHint').hidden = !ext;
     if (!state.rooms.length) {
       $('worksWith').innerHTML = '<span class="label">Works with</span>' + Object.keys(state.types).map((n) =>
         `<span class="tool">${typeChar(n)}${n === 'Other' ? 'any link' : esc(n)}</span>`).join('');
@@ -165,10 +169,16 @@
     if (ui.type !== 'all' && !kinds[ui.type]) ui.type = 'all';
     $('types').innerHTML = Object.keys(kinds).length ? Object.keys(state.types).filter((k) => kinds[k]).map((k) =>
       `<button type="button" data-t="${esc(k)}" aria-pressed="${ui.type === k}" title="Show only ${esc(k)}">${typeChar(k)}${esc(k)} <b>${kinds[k]}</b></button>`).join('') : '';
-    const rows = state.bots.filter((b) => (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room) && (ui.type === 'all' || kindOf(b) === ui.type))
+    const q = ui.find.trim();
+    // A search looks in the whole office, whatever room or filter is open.
+    const rows = state.bots.filter((b) => (q ? OA.matches(q, [b.name, b.note, kindOf(b), roomOf(b.room)?.name]) : (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room) && (ui.type === 'all' || kindOf(b) === ui.type)))
       .sort((a, b) => ord[a.status] - ord[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0));
-    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${OA.STATUS[b.status].label} · ${esc(kindOf(b))} · ${when(b.updated)}</span></div></button>`).join('')
-      : `<p class="empty">${state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
+    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${[OA.STATUS[b.status].label, esc(kindOf(b)), when(b.updated)].filter(Boolean).join(' · ')}</span></div></button>`).join('')
+      : `<p class="empty">${q ? 'No bots match this search.' : state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
+    // Chats the extension saw that have no bot: one click opens them.
+    const others = q ? OA.chatsWithoutBot(q, state, web) : [];
+    $('others').innerHTML = others.length ? `<h3>Not in the office (${others.length})</h3><div class="list">${others.slice(0, 30).map((c) =>
+      `<a class="chip" href="${esc(c.link)}" target="_blank" rel="noopener">${typeChar(c.tool)}<div><b dir="auto">${esc(c.title)}</b><span>${esc(c.tool)} · ${esc(c.project)}</span></div></a>`).join('')}</div>` : '';
   }
 
   // ---------- panel tabs ----------
@@ -211,7 +221,7 @@
       <label class="f">Room<select id="bRoom">${state.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === b.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
       ${b.session
         ? `<div class="f">Status<p class="hint" id="bAuto"><span class="dot" style="background:${OA.STATUS[b.status].c}"></span> ${OA.STATUS[b.status].label}: read from the session on this computer, so it updates by itself.</p></div>`
-        : `<div class="f">Status${seg('bStatus', statusMap(), b.status)}<p class="hint">Chats added by link can't be followed yet, so set this yourself. Bots built from your sessions update by themselves.</p></div>`}
+        : `<div class="f">Status${seg('bStatus', statusMap(), b.status)}<p class="hint">${ext ? 'While this chat is open in a tab, Cubicle sets Working and Done by itself. You can set it too; it stays until the chat works again.' : "Chats added by link can't be followed yet, so set this yourself. Bots built from your sessions update by themselves."}</p></div>`}
       ${b.session ? `<div class="f">Tokens this month<p class="hint" id="bTokens">${OA.fmtTokens((b.usage && b.usage[OA.monthOf(Date.now())]) || 0)}</p></div>` : ''}
       <label class="f">Note<textarea id="bNote">${esc(b.note || '')}</textarea></label>
       <div class="row"><button class="btn small danger" type="button" data-act="delete">Delete bot</button></div>`;
@@ -252,8 +262,8 @@
       <h3>Delete office</h3><p class="hint">Removes every room and bot and starts again with an empty office. Your chat model, key and bot types stay. Copy JSON first if you may want it back.</p><div class="row"><button class="btn small danger" type="button" data-act="clear" id="sClear">Delete office</button></div>`;
   }
 
-  // A session bot the user removed doesn't walk back in by itself when its session moves on.
-  const forget = (b) => { if (b.session) state.gone = [...new Set([...(state.gone || []), b.session])].slice(-500); };
+  // A bot the user removed doesn't walk back in by itself when its session or chat moves on.
+  const forget = (b) => { const id = b.session || b.chat || OA.chatIdOf(b.link); if (id) state.gone = [...new Set([...(state.gone || []), id])].slice(-500); };
   // Deletes a room; bots deleted with it are forgotten like any deleted bot.
   const dropRoom = (id, moveTo) => {
     const keep = moveTo && moveTo !== id && roomOf(moveTo);
@@ -269,6 +279,8 @@
       if (!room) return null;
       const b = { id: uid('b'), room: room.id, name: a.name || 'New bot', status: OA.STATUS[a.status] ? a.status : 'work', link: a.link || '', note: a.note || '', updated: a.updated || new Date().toISOString(), look: a.look || {} };
       if (a.kind) b.kind = a.kind;
+      if (a.chat) b.chat = a.chat;
+      if ('web' in a) { b.webName = b.name; b.webStatus = a.web; b.updated = a.updated; }
       if (a.session) { b.session = a.session; b.resume = a.resume || ''; if (a.usage) b.usage = a.usage; }
       state.bots.push(b); return 'Added bot: ' + b.name;
     }
@@ -361,24 +373,26 @@
   }
 
   // ---------- build from local sessions (desktop) ----------
-  // `from` is where the plan's entries came from: 'local' (sessions on this computer) or an export ('Claude', 'ChatGPT').
+  // `from` is where the plan's entries came from: 'local' (sessions on this computer), 'web' (chats
+  // the extension saw) or an export ('Claude', 'ChatGPT').
   let plan = null, sessions = [], from = 'local';
   async function scan() {
+    if (ext) { sessions = web; from = 'web'; openPlan(12); return; }
     try { sessions = await invoke('local_sessions'); } catch (e) { sessions = []; }
     from = 'local'; openPlan(6);
   }
   function openPlan(perRoom) {
     plan = OA.buildPlan(sessions, state, perRoom);
-    const found = sessions.length, n = plan.rooms.length, local = from === 'local';
+    const found = sessions.length, n = plan.rooms.length, local = from === 'local', seen = from === 'web';
     const what = local ? (found === 1 ? 'session' : 'sessions') : (found === 1 ? 'chat' : 'chats');
-    form.innerHTML = `<h2>${local ? 'Build from my sessions' : `Bring in your ${esc(from)} chats`}</h2>
-      ${n ? `<p class="hint">${local ? `Found ${found} ${what} from Claude Code and Codex on this computer. Each project folder becomes a room.` : `Found ${found} ${what} in your ${esc(from)} export. ${plan.rooms.length > 1 ? 'Each project becomes a room.' : 'They move into one room.'} Each bot opens its chat in ${esc(from)}.`} Untick what you don't want.</p>
+    form.innerHTML = `<h2>${local ? 'Build from my sessions' : seen ? 'Your chats are here' : `Bring in your ${esc(from)} chats`}</h2>
+      ${n ? `<p class="hint">${local ? `Found ${found} ${what} from Claude Code and Codex on this computer. Each project folder becomes a room.` : seen ? `Found ${found} ${what} in ChatGPT, Claude and Gemini. Each project becomes a room, and the rest share a room per tool. After this, chats you open join their room by themselves.` : `Found ${found} ${what} in your ${esc(from)} export. ${plan.rooms.length > 1 ? 'Each project becomes a room.' : 'They move into one room.'} Each bot opens its chat in ${esc(from)}.`} Untick what you don't want.</p>
       <label class="f">Bots per room (newest first)<input type="number" id="pPer" min="1" max="50" value="${perRoom}"></label>
       <ul class="plan">${plan.rooms.map((r, i) => `<li><label><input type="checkbox" class="pRoom" value="${esc(r.key)}"${i < 8 ? ' checked' : ''}>
         <b>${esc(r.name)}</b> <span class="hint">${r.existing ? 'existing room' : 'new room'} · ${r.sessions.length} of ${r.total} ${what}</span></label>
         <div class="pTitles">${r.sessions.slice(0, 3).map((s) => `<span dir="auto">${esc(s.title)}</span>`).join('')}${r.sessions.length > 3 ? `<span>+${r.sessions.length - 3} more</span>` : ''}</div></li>`).join('')}</ul>`
-      : `<p class="hint">${!local ? `Every chat in this export is already in your office.` : found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
-      <p class="hint">${local ? 'Sessions are only read on this computer.' : 'The export is read in this browser.'} Nothing is uploaded.</p>
+      : `<p class="hint">${seen ? (found ? 'Every chat Cubicle has seen is already in your office.' : 'No chats yet. Open ChatGPT, Claude or Gemini in another tab, and reload it if it was already open.') : !local ? `Every chat in this export is already in your office.` : found ? 'Every session on this computer is already in your office.' : 'No Claude Code or Codex sessions were found in ~/.claude or ~/.codex.'}</p>`}
+      <p class="hint">${local ? 'Sessions are only read on this computer.' : seen ? 'Only names, links and whether a chat is working are read, never your messages.' : 'The export is read in this browser.'} Nothing is uploaded.</p>
       <div class="end">${n ? '<button class="btn primary" type="submit">Build office</button>' : ''}<button class="btn" type="button" data-act="cancel">${n ? 'Cancel' : 'Close'}</button></div>`;
     form.dataset.kind = 'plan'; if (!dlg.open) dlg.showModal();
   }
@@ -399,6 +413,7 @@
       <p class="hint">Every chat becomes a bot with a desk in your office. Where are they coming from?</p>
       ${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
       <ul class="desks">
+        ${ext ? desk('ChatGPT', 'ChatGPT, Claude and Gemini', 'They come in by themselves: a chat you open takes a desk in its project’s room, and one from a new project waits at the door.', '<button class="btn small primary" type="button" data-act="scan">Choose rooms</button>') : ''}
         ${desk('Claude Code', 'Claude Code and Codex', desktop
           ? 'They come in by themselves: a new session takes a desk in its project’s room, and one from a new project waits at the door.'
           : 'They come in by themselves in the desktop app, which reads the sessions on your computer and keeps their status up to date.',
@@ -453,6 +468,31 @@
     document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { e.preventDefault(); openLink(a.href); } });
   }
 
+  if (ext) {
+    const meet = async () => {
+      const { chats } = await ext.storage.local.get('chats');
+      web = OA.webList(chats, Date.now());
+      if (state.demo || !web.length) return;
+      // The first time, offer to build the office, once the user is here to see it.
+      if (!state.autoSince) {
+        if (document.visibilityState !== 'visible' || dlg.open) return;
+        state.autoSince = Date.now(); save();
+        if (!state.rooms.length) scan();
+      }
+      const { join, door } = OA.arrivals(web, state);
+      join.forEach(apply);
+      showDoor(door.length);
+      if (!OA.refreshFromWeb(state, web) && !join.length) return;
+      save();
+      // Don't redraw a form the user is typing in; the next look catches up.
+      if (document.activeElement?.closest?.('#tabbody')) renderList(); else render();
+    };
+    meet(); setInterval(meet, 30000);
+    ext.storage.onChanged.addListener((ch) => { if (ch.chats) meet(); });
+    document.addEventListener('visibilitychange', meet);
+    $('door').addEventListener('click', scan);
+  }
+
   // Sessions from a project with no room yet wait at the door, in the header.
   function showDoor(n) {
     const d = $('door'); d.hidden = !n;
@@ -474,6 +514,7 @@
     ui.room = b.dataset.room; render();
   });
   $('filters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.filter = b.dataset.f; renderList(); } });
+  $('find').addEventListener('input', (e) => { ui.find = e.target.value; renderList(); });
   $('types').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.type = ui.type === b.dataset.t ? 'all' : b.dataset.t; renderList(); } });
   $('list').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) select(c.dataset.b); });
   $('card').addEventListener('click', (e) => {

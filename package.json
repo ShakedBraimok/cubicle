@@ -8,9 +8,10 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
+    "extension": "node scripts/build-extension.js",
     "screenshots": "node scripts/screenshots.js",
     "test": "node --test tests/unit.test.js",
-    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js tests/extension.test.js",
     "version": "node scripts/version.js",
     "lint": "eslint .",
     "check": "npm run lint && npm test && npm run test:e2e"

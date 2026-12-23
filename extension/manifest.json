@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Cubicle",
+  "description": "Every AI chat you have, in one office. Your ChatGPT, Claude and Gemini chats come in by themselves.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "icons": { "32": "icons/32.png", "64": "icons/64.png", "128": "icons/128.png" },
+  "action": { "default_title": "Open Cubicle", "default_icon": { "32": "icons/32.png", "64": "icons/64.png" } },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+      "js": ["read.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
