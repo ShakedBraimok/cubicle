@@ -300,6 +300,35 @@ test('desktop: new sessions join their room by themselves, new projects wait at 
   assert.match(await page.locator('#dlgForm .plan').textContent(), /blog/);
 });
 
+test('desktop: the search looks inside sessions, with or without a bot', async (t) => {
+  const now = Date.now();
+  const S = (id, project, title) => ({ tool: 'Claude Code', id, title, cwd: '/w/' + project, project, updated_ms: now - 6e4, status: 'done', resume: 'claude --resume ' + id });
+  const page = await open(t, {
+    fn: (list) => {
+      window.__TAURI__ = { core: { invoke: async (cmd, args) => {
+        if (cmd === 'local_sessions') return list;
+        if (cmd === 'search_sessions') return args.query === 'webhook' ? [{ id: 's1', who: 'ai', snippet: 'The <b>webhook</b> failed' }, { id: 's2', who: 'you', snippet: 'Add a webhook' }] : [];
+        return null;
+      } } };
+    },
+    arg: [S('s1', 'shop', 'Fix the checkout'), S('s2', 'blog', 'Release notes')],
+  });
+  await page.locator('#dlgForm .plan li').first().waitFor();
+  await page.locator('#dlgForm .plan li', { hasText: 'blog' }).locator('input').uncheck();
+  await page.click('#dlgForm button[type=submit]');
+  await page.fill('#find', 'webhook');
+  await page.locator('#list .hit').waitFor();
+  assert.match(await page.locator('#list').textContent(), /Fix the checkout.*The <b>webhook<\/b> failed/s, 'escaped');
+  assert.match(await page.locator('#others').textContent(), /Not in the office \(1\).*Release notes.*You: Add a webhook/s);
+  assert.equal(await page.locator('#others [data-resume]').getAttribute('data-resume'), 'claude --resume s2');
+  await page.fill('#find', 'checkout');
+  assert.equal(await page.locator('.hit').count(), 0, 'old finds are gone');
+  assert.equal(await page.locator('#list .chip').count(), 1);
+  // Sessions without a bot are found by name too.
+  await page.fill('#find', 'release');
+  assert.match(await page.locator('#others').textContent(), /Release notes/);
+});
+
 test('bring in bots: Claude and ChatGPT exports, in the office\'s own words', async (t) => {
   const page = await open(t);
   await page.click('#emptyOffice [data-act=bring]');

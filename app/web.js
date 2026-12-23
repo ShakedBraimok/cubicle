@@ -52,9 +52,12 @@
     return String(q || '').toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   };
 
-  /** Chats that match the search but have no bot in the office. */
-  OA.chatsWithoutBot = function (q, state, list) {
-    const known = new Set((state.bots || []).map((b) => b.chat || OA.chatIdOf(b.link)).filter(Boolean));
-    return (list || []).filter((c) => !known.has(c.id) && OA.matches(q, [c.title, c.project, c.tool]));
+  /**
+   * Chats and local sessions that match the search but have no bot in the office. `hits` holds
+   * the ids whose conversation matched (desktop).
+   */
+  OA.chatsWithoutBot = function (q, state, list, hits) {
+    const known = new Set((state.bots || []).map((b) => b.session || b.chat || OA.chatIdOf(b.link)).filter(Boolean));
+    return (list || []).filter((c) => !known.has(c.id) && ((hits && hits.has(c.id)) || OA.matches(q, [c.title, c.project, c.tool])));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

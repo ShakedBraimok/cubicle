@@ -24,6 +24,7 @@ No integrations to set up and no server: it works with links, so it supports eve
 - **Edit by chat:** pick Claude, Gemini or ChatGPT (through OpenRouter), bring your own key, and write things like "add this link to Research, it's waiting for me, give it an orange cap".
 - **Your office, your design:** it starts empty. You add the rooms, pick the colours and design every character: body, eyes, accessories, or describe one and let the model draw it.
 - **Furnish it:** plants, sofas, whiteboards, posters and more, from Settings or by asking the chat.
+- **Find any session:** in the desktop app one search looks inside your Claude Code and Codex conversations, not only at their names, even those with no bot.
 - **Desktop extras:** Claude Code and Codex sessions update their own status, a notification tells you when one needs you (opt-in), and Settings shows this month's tokens by room, tool and bot. Session files are only read, never sent.
 - **A look per bot type:** ChatGPT, Claude, Gemini and other bots are detected from their links and each kind gets its own colour and emblem. No company logos are bundled; you can upload your own image per type.
 

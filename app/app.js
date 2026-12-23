@@ -92,6 +92,8 @@
   // The same page also runs inside the browser extension, which hands over the chats it saw.
   const ext = location.protocol === 'chrome-extension:' && window.chrome?.storage ? window.chrome : null;
   let web = [], meet = null;
+  // Desktop: the sessions on this computer, and where the search found its words inside them.
+  let local = [], hits = new Map();
   const openLink = (url) => (desktop ? invoke('plugin:opener|open_url', { url }) : window.open(url, '_blank', 'noopener'));
 
   const ui = { room: 'all', filter: 'all', type: 'all', sel: null, tab: 'chat', busy: false, find: '' };
@@ -171,14 +173,35 @@
       `<button type="button" data-t="${esc(k)}" aria-pressed="${ui.type === k}" title="Show only ${esc(k)}">${typeChar(k)}${esc(k)} <b>${kinds[k]}</b></button>`).join('') : '';
     const q = ui.find.trim();
     // A search looks in the whole office, whatever room or filter is open.
-    const rows = state.bots.filter((b) => (q ? OA.matches(q, [b.name, b.note, kindOf(b), roomOf(b.room)?.name]) : (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room) && (ui.type === 'all' || kindOf(b) === ui.type)))
+    const rows = state.bots.filter((b) => (q ? hits.has(b.session) || OA.matches(q, [b.name, b.note, kindOf(b), roomOf(b.room)?.name]) : (ui.filter === 'all' || b.status === ui.filter) && (ui.room === 'all' || b.room === ui.room) && (ui.type === 'all' || kindOf(b) === ui.type)))
       .sort((a, b) => ord[a.status] - ord[b.status] || new Date(b.updated || 0) - new Date(a.updated || 0));
-    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${[OA.STATUS[b.status].label, esc(kindOf(b)), when(b.updated)].filter(Boolean).join(' · ')}</span></div></button>`).join('')
+    $('list').innerHTML = rows.length ? rows.map((b) => `<button type="button" class="chip${b.id === ui.sel ? ' sel' : ''}" data-b="${esc(b.id)}">${charSvg(b, b.status === 'done')}<div><b dir="auto">${esc(b.name)}</b><span><span class="dot" style="background:${OA.STATUS[b.status].c}"></span>${[OA.STATUS[b.status].label, esc(kindOf(b)), when(b.updated)].filter(Boolean).join(' · ')}</span>${q ? hitHTML(b.session) : ''}</div></button>`).join('')
       : `<p class="empty">${q ? 'No bots match this search.' : state.bots.length ? 'No bots match this filter.' : 'Your bots will be listed here.'}</p>`;
-    // Chats the extension saw that have no bot: one click opens them.
-    const others = q ? OA.chatsWithoutBot(q, state, web) : [];
-    $('others').innerHTML = others.length ? `<h3>Not in the office (${others.length})</h3><div class="list">${others.slice(0, 30).map((c) =>
-      `<a class="chip" href="${esc(c.link)}" target="_blank" rel="noopener">${typeChar(c.tool)}<div><b dir="auto">${esc(c.title)}</b><span>${esc(c.tool)} · ${esc(c.project)}</span></div></a>`).join('')}</div>` : '';
+    // Chats the extension saw and sessions on this computer that have no bot: a chat opens with
+    // one click, a session gives its resume command.
+    const others = q ? OA.chatsWithoutBot(q, state, desktop ? local : web, hits) : [];
+    $('others').innerHTML = others.length ? `<h3>Not in the office (${others.length})</h3><div class="list">${others.slice(0, 30).map((c) => {
+      const inner = `${typeChar(c.tool)}<div><b dir="auto">${esc(c.title)}</b><span>${esc(c.tool)} · ${esc(c.project)}</span>${hitHTML(c.id)}</div>`;
+      return c.link ? `<a class="chip" href="${esc(c.link)}" target="_blank" rel="noopener">${inner}</a>`
+        : `<button type="button" class="chip" data-resume="${esc(c.resume)}" title="Copy: ${esc(c.resume)}">${inner}</button>`;
+    }).join('')}</div>` : '';
+  }
+  // The words the search found inside a conversation.
+  const hitHTML = (id) => { const h = id && hits.get(id); return h ? `<span class="hit" dir="auto">${h.who === 'you' ? 'You: ' : ''}${esc(h.snippet)}</span>` : ''; };
+
+  // Desktop: the search also looks inside the sessions on this computer. The names show at once;
+  // the conversations follow, unless the user has typed something else by then.
+  let findTimer = 0;
+  function findInside() {
+    clearTimeout(findTimer); hits = new Map();
+    const q = ui.find.trim();
+    if (!desktop || q.length < 2) return;
+    findTimer = setTimeout(async () => {
+      let found;
+      try { found = await invoke('search_sessions', { query: q }); } catch (e) { return; }
+      if (q !== ui.find.trim() || !Array.isArray(found)) return;
+      hits = new Map(found.map((h) => [h.id, h])); renderList();
+    }, 250);
   }
 
   // ---------- panel tabs ----------
@@ -440,6 +463,7 @@
   addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); bringExport(f); });
 
   if (desktop) {
+    $('find').placeholder = 'Search names and inside your Claude Code and Codex sessions';
     $('emptyOffice').querySelector('.row').insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-act="scan">Build from my sessions</button>');
     $('emptyOffice').querySelectorAll('.row .primary:not([data-act=scan])').forEach((b) => b.classList.remove('primary'));
     // Keep bots that came from local sessions up to date.
@@ -447,6 +471,7 @@
       try {
         const before = Object.fromEntries(state.bots.map((b) => [b.id, b.status]));
         const list = await invoke('local_sessions');
+        local = list || [];
         // First run: offer to build the office straight away, once.
         if (!state.autoSince) {
           state.autoSince = Date.now(); save();
@@ -517,7 +542,12 @@
     ui.room = b.dataset.room; render();
   });
   $('filters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.filter = b.dataset.f; renderList(); } });
-  $('find').addEventListener('input', (e) => { ui.find = e.target.value; renderList(); });
+  $('find').addEventListener('input', (e) => { ui.find = e.target.value; findInside(); renderList(); });
+  $('others').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-resume]'); if (!b) return;
+    const say = b.querySelector('span'), done = (t) => { say.textContent = t; };
+    navigator.clipboard?.writeText(b.dataset.resume).then(() => done('Copied. Paste it in a terminal.'), () => done(b.dataset.resume));
+  });
   $('types').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ui.type = ui.type === b.dataset.t ? 'all' : b.dataset.t; renderList(); } });
   $('list').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) select(c.dataset.b); });
   $('card').addEventListener('click', (e) => {

@@ -6,6 +6,7 @@ All notable changes to Cubicle are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Desktop: the search box looks inside your Claude Code and Codex conversations, not only at their names, and shows the words it found. It also finds sessions that have no bot, and a click copies the command that resumes them. The files are read on your computer and nothing is sent anywhere.
 - **Browser extension (first trial version, not in the Chrome Web Store yet):** chats from ChatGPT, Claude and Gemini come into the office by themselves. The first time, it offers to build the office from them; after that a chat you open takes a desk in its project's room, and turns to Working and Done while its tab is open. Projects come in too, from ChatGPT, Claude and Claude Code on the web: each becomes a room with a bot that opens it, and its chats move there once Cubicle has seen the project or the chat open. It reads only chat names, projects, links and whether an answer is being written, never the messages, and sends nothing anywhere.
 - The website has a section for the browser extension, with a download and installation steps, and its answers about web chats are up to date.
 - One search box over every chat in the office, by name, room, tool or note. In the extension it also finds chats that have no bot yet.
